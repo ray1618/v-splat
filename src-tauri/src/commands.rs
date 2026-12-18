@@ -60,7 +60,8 @@ pub fn open_project(state: State<AppState>, id: String) -> Result<Project, Strin
 }
 
 /// Start een pipeline-fase voor een project. Streamt logs via "pipeline-log" events.
-#[tauri::command]
+/// `async` → Tauri draait dit op een aparte thread (spawn_blocking), dus de UI blijft reageren.
+#[tauri::command(async)]
 pub fn run_pipeline_phase(
     app: AppHandle,
     state: State<AppState>,

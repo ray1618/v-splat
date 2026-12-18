@@ -29,6 +29,8 @@ export function App() {
   const [viewerError, setViewerError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraModeName>("orbit");
+  // Projecten die automatisch door de hele pipeline moeten (frames→colmap→brush)
+  const autoChainRef = useRef<Set<string>>(new Set());
 
   // Init viewer + load data
   useEffect(() => {
@@ -76,6 +78,7 @@ export function App() {
       setSelected(p);
       // Auto-start fase "frames" als er een bronvideo is — logs verschijnen direct onderin
       if (video) {
+        autoChainRef.current.add(p.id);
         api.runPipelinePhase(p.id, "frames").catch((e) => console.error("auto-start frames faalde:", e));
       }
     } catch (e) {
@@ -158,6 +161,31 @@ export function App() {
           : p;
       setSelected((prev) => (prev ? update(prev) : prev));
       setProjects((prev) => prev.map(update));
+
+      // Auto-chain: frames → colmap → brush (alleen voor auto-gestarte projecten)
+      if (autoChainRef.current.has(e.project_id)) {
+        if (e.state === "done") {
+          const next: Record<string, string> = { frames: "colmap", colmap: "brush" };
+          const nxt = next[e.phase];
+          if (nxt) {
+            api.runPipelinePhase(e.project_id, nxt).catch((err) => console.error("auto-chain faalde:", err));
+          }
+          if (e.phase === "brush") {
+            autoChainRef.current.delete(e.project_id);
+            // Laad final.ply in de viewer (bovenop de live checkpoints)
+            api.latestExportPath(e.project_id)
+              .then((p) => {
+                if (p && viewerRef.current) {
+                  return viewerRef.current.loadSplat(api.assetUrl(p));
+                }
+              })
+              .catch((err) => console.error("final.ply laden faalde:", err));
+          }
+        }
+        if (e.state === "failed" || e.state === "cancelled") {
+          autoChainRef.current.delete(e.project_id);
+        }
+      }
     }).then((u) => (unlisten = u));
     return () => unlisten?.();
   }, []);
