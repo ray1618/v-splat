@@ -173,6 +173,11 @@ export function App() {
       <main class="main-area">
         <div class="viewport-wrap">
           <canvas ref={canvasRef} class="viewport" />
+          {stats && (
+            <div class="stats-overlay">
+              {stats.splatCount.toLocaleString("nl-NL")} splats · {stats.fps} FPS
+            </div>
+          )}
           {viewerError && (
             <div class="viewer-error" onClick={() => setViewerError(null)}>
               ⚠ {viewerError} — klik om te sluiten

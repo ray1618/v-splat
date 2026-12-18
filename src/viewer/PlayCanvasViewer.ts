@@ -53,18 +53,10 @@ export class PlayCanvasViewer {
 
     window.addEventListener("resize", () => this.app.resizeCanvas());
 
-    // FPS tracking
-    let last = performance.now();
+    // FPS tracking via frame counter + interval (performance.now() is onbetrouwbaar in WKWebView)
+    let frameCount = 0;
     this.app.on("update", () => {
-      const now = performance.now();
-      const dt = now - last;
-      last = now;
-      if (dt > 0 && this.statsCallback) {
-        this.statsCallback({
-          splatCount: this.splatCount(),
-          fps: Math.round(1000 / dt),
-        });
-      }
+      frameCount++;
       // Orbit camera
       const cy = Math.cos(this.orbitYaw);
       const sy = Math.sin(this.orbitYaw);
@@ -77,6 +69,16 @@ export class PlayCanvasViewer {
       );
       this.camera.lookAt(this.orbitTarget);
     });
+
+    // Stats elke 500ms rapporteren (onafhankelijk van pc event timing)
+    const statsInterval = setInterval(() => {
+      if (this.statsCallback) {
+        const fps = Math.round((frameCount * 1000) / 500);
+        frameCount = 0;
+        this.statsCallback({ splatCount: this.splatCount(), fps });
+      }
+    }, 500);
+    this.app.on("destroy", () => clearInterval(statsInterval));
 
     this.app.start();
   }
@@ -112,8 +114,10 @@ export class PlayCanvasViewer {
   }
 
   private splatCount(): number {
-    const res = this.splatAsset?.resource as unknown as { numSplats?: number } | undefined;
-    return res?.numSplats ?? 0;
+    const res = this.splatAsset?.resource as unknown as
+      | { numSplats?: number; data?: { numSplats?: number } }
+      | undefined;
+    return res?.numSplats ?? res?.data?.numSplats ?? 0;
   }
 
   /**

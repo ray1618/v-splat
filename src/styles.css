@@ -158,9 +158,24 @@ body {
   cursor: pointer;
 }
 
-.viewer-error {
+.stats-overlay {
   position: absolute;
   top: 12px;
+  left: 12px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-family: "SF Mono", Menlo, monospace;
+  color: var(--text);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.viewer-error {
+  position: absolute;
+  top: 44px;
   left: 12px;
   right: 60px;
   background: rgba(224, 91, 91, 0.15);
