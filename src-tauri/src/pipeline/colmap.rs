@@ -3,7 +3,7 @@
 //! Output: <project>/colmap/sparse/0/ + images-symlink voor Brush input.
 
 use serde::Serialize;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use crate::binary_resolver::BinaryResolver;

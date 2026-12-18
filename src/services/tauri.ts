@@ -1,6 +1,6 @@
 // Typed wrappers rond Tauri invoke() en events
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import type { Project, Preset, Settings, ToolInfo, PipelineLogEvent, CheckpointEvent } from "../types";
 
@@ -15,7 +15,10 @@ export const api = {
     invoke<void>("run_pipeline_phase", { projectId, phase }),
   cancelPipeline: (projectId: string) => invoke<void>("cancel_pipeline", { projectId }),
   loadSplatFile: (path: string) => invoke<string>("load_splat_file", { path }),
-  exportSplat: (projectId: string, dest: string) => invoke<void>("export_splat", { projectId, dest }),
+  exportSplat: (projectId: string, dest: string) => invoke<string>("export_splat", { projectId, dest }),
+  latestExportPath: (projectId: string) => invoke<string | null>("latest_export_path", { projectId }),
+  /** Asset-protocol URL voor een lokaal bestand (voor de PlayCanvas viewer). */
+  assetUrl: (path: string) => convertFileSrc(path),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
 };

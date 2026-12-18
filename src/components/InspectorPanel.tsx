@@ -7,6 +7,7 @@ interface Props {
   onOrientationChange: (o: Orientation) => void;
   stats: ViewerStats | null;
   onExport: () => void;
+  onRevealExport: () => void;
   onResetCamera: () => void;
   background: string;
   onBackgroundChange: (hex: string) => void;
@@ -17,6 +18,7 @@ export function InspectorPanel({
   onOrientationChange,
   stats,
   onExport,
+  onRevealExport,
   onResetCamera,
   background,
   onBackgroundChange,
@@ -72,7 +74,10 @@ export function InspectorPanel({
       <section>
         <h4>Export</h4>
         <button class="btn primary" onClick={onExport}>
-          Exporteer .ply
+          Exporteer .ply…
+        </button>
+        <button class="btn small" onClick={onRevealExport}>
+          Toon recentste export in Finder
         </button>
       </section>
     </div>

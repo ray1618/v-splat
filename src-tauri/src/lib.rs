@@ -14,6 +14,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             store: std::sync::Mutex::new(store),
             resolver: std::sync::Mutex::new(binary_resolver::BinaryResolver::new()),
@@ -36,6 +37,7 @@ pub fn run() {
             commands::cancel_pipeline,
             commands::load_splat_file,
             commands::export_splat,
+            commands::latest_export_path,
             commands::get_settings,
             commands::save_settings,
         ])

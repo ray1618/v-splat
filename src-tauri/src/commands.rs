@@ -161,15 +161,42 @@ pub fn load_splat_file(path: String) -> Result<String, String> {
     Ok(format!("asset://localhost/{}", path.replace(' ', "%20")))
 }
 
+/// Vind het recentste export-*.ply (of final.ply) in <project>/exports/.
+pub fn latest_export(project_dir: &str) -> Option<std::path::PathBuf> {
+    let exports = std::path::Path::new(project_dir).join("exports");
+    let mut files: Vec<(std::time::SystemTime, std::path::PathBuf)> = std::fs::read_dir(&exports)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().map_or(false, |x| x == "ply"))
+        .filter_map(|p| {
+            let mtime = std::fs::metadata(&p).and_then(|m| m.modified()).ok()?;
+            Some((mtime, p))
+        })
+        .collect();
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    files.last().map(|(_, p)| p.clone())
+}
+
+/// Kopieer het recentste splat-export naar een gekozen bestemming.
 #[tauri::command]
-pub fn export_splat(project_id: String, dest: String) -> Result<(), String> {
-    let store = {
-        // even locken om project dir op te halen
-        // (State niet nodig hier; we gebruiken een korte lock via state in echte versie)
-        dest
-    };
-    let _ = (project_id, store);
-    Ok(())
+pub fn export_splat(state: State<AppState>, project_id: String, dest: String) -> Result<String, String> {
+    let store = state.store.lock().unwrap();
+    let project = store.load(&project_id).map_err(|e| e.to_string())?;
+    drop(store);
+
+    let src = latest_export(&project.dir)
+        .ok_or_else(|| "geen export-*.ply gevonden — draai eerst de brush fase".to_string())?;
+    std::fs::copy(&src, &dest).map_err(|e| format!("kopiëren faalde: {}", e))?;
+    Ok(dest)
+}
+
+/// Pad van het recentste export-bestand van een project (voor "Toon in Finder"/preview).
+#[tauri::command]
+pub fn latest_export_path(state: State<AppState>, project_id: String) -> Result<Option<String>, String> {
+    let store = state.store.lock().unwrap();
+    let project = store.load(&project_id).map_err(|e| e.to_string())?;
+    Ok(latest_export(&project.dir).map(|p| p.display().to_string()))
 }
 
 #[tauri::command]

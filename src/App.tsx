@@ -1,12 +1,14 @@
 // Studio-layout: sidebar | 3D viewport | inspector
 
 import { useEffect, useRef, useState } from "preact/hooks";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Sidebar } from "./components/Sidebar";
 import { PipelinePanel } from "./components/PipelinePanel";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { SettingsModal } from "./components/SettingsModal";
 import { PlayCanvasViewer } from "./viewer/PlayCanvasViewer";
-import { api, onPipelinePhase } from "./services/tauri";
+import { api, onPipelinePhase, onCheckpoint } from "./services/tauri";
 import type { Orientation, PhaseStatus, Preset, Project, Settings, ToolInfo } from "./types";
 
 const DEFAULT_BG = "#1a1a1f";
@@ -68,9 +70,60 @@ export function App() {
     if (selected?.id === id) setSelected(null);
   };
 
+  // Live checkpoint reload (fase 3 brush stuurt "checkpoint" events)
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    onCheckpoint(async (e) => {
+      if (selected?.id !== e.project_id) return;
+      try {
+        const url = api.assetUrl(e.path);
+        await viewerRef.current?.loadSplat(url);
+      } catch (err) {
+        console.error("checkpoint load faalde:", err);
+      }
+    }).then((u) => (unlisten = u));
+    return () => unlisten?.();
+  }, [selected?.id]);
+
   const handleOpenSplat = async () => {
-    // TODO stap 4: Tauri file dialog
-    console.log("Open losse splat — TODO");
+    const file = await openDialog({
+      multiple: false,
+      filters: [{ name: "Gaussian Splat", extensions: ["ply", "splat", "spz", "sog"] }],
+    });
+    if (typeof file === "string" && viewerRef.current) {
+      try {
+        const url = api.assetUrl(file);
+        await viewerRef.current.loadSplat(url);
+      } catch (err) {
+        console.error("splat laden faalde:", err);
+        alert(`Kon splat niet laden: ${err}`);
+      }
+    }
+  };
+
+  const handleExport = async () => {
+    if (!selected) return;
+    const dest = await saveDialog({
+      defaultPath: "rayscape-export.ply",
+      filters: [{ name: "Gaussian Splat PLY", extensions: ["ply"] }],
+    });
+    if (!dest) return;
+    try {
+      const path = await api.exportSplat(selected.id, dest);
+      alert(`Geëxporteerd naar:\n${path}`);
+    } catch (err) {
+      alert(`Export faalde: ${err}`);
+    }
+  };
+
+  const handleRevealExport = async () => {
+    if (!selected) return;
+    const path = await api.latestExportPath(selected.id);
+    if (path) {
+      await revealItemInDir(path).catch(console.error);
+    } else {
+      alert("Nog geen export beschikbaar — draai eerst de brush fase.");
+    }
   };
 
   // Luister naar phase events om status live te updaten
@@ -136,7 +189,8 @@ export function App() {
         orientation={orientation}
         onOrientationChange={setOrientation}
         stats={stats}
-        onExport={() => console.log("Export — TODO stap 4")}
+        onExport={handleExport}
+        onRevealExport={handleRevealExport}
         onResetCamera={() => viewerRef.current?.resetCamera()}
         background={background}
         onBackgroundChange={setBackground}
