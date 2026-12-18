@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn select_sharp_picks_best_per_bucket() {
         // Maak 6 nep-afbeeldingen: bucket 0 = [zwart, ruis], bucket 1 = [ruis, zwart]
-        let tmp = std::env::temp_dir().join(format!("rayscape-ffmpeg-test-{}", uuid::Uuid::new_v4()));
+        let tmp = std::env::temp_dir().join(format!("v-splat-ffmpeg-test-{}", uuid::Uuid::new_v4()));
         let cand_dir = tmp.join("cand");
         let frames_dir = tmp.join("frames");
         std::fs::create_dir_all(&cand_dir).unwrap();
@@ -242,7 +242,7 @@ mod tests {
 
     #[test]
     fn select_sharp_empty_fails() {
-        let tmp = std::env::temp_dir().join(format!("rayscape-ffmpeg-test2-{}", uuid::Uuid::new_v4()));
+        let tmp = std::env::temp_dir().join(format!("v-splat-ffmpeg-test2-{}", uuid::Uuid::new_v4()));
         let result = select_sharp_frames(&[], &tmp, 10, &|_| {}, &|| false);
         assert!(result.is_err());
     }

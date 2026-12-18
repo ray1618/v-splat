@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn ply_vertex_count_parses_header() {
-        let tmp = std::env::temp_dir().join(format!("rayscape-ply-test-{}", uuid::Uuid::new_v4()));
+        let tmp = std::env::temp_dir().join(format!("v-splat-ply-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tmp).unwrap();
         let p = tmp.join("t.ply");
         std::fs::write(&p, b"ply\nformat binary_little_endian 1.0\nelement vertex 42\nend_header\n\x00\x00").unwrap();
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn ply_files_filters_and_sorts() {
-        let tmp = std::env::temp_dir().join(format!("rayscape-plyf-{}", uuid::Uuid::new_v4()));
+        let tmp = std::env::temp_dir().join(format!("v-splat-plyf-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tmp).unwrap();
         std::fs::write(tmp.join("export_0002.ply"), b"").unwrap();
         std::fs::write(tmp.join("export_0001.ply"), b"").unwrap();
@@ -221,7 +221,7 @@ mod tests {
 
     #[test]
     fn watcher_detects_new_files() {
-        let tmp = std::env::temp_dir().join(format!("rayscape-watch-{}", uuid::Uuid::new_v4()));
+        let tmp = std::env::temp_dir().join(format!("v-splat-watch-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tmp).unwrap();
         let (stop, handle, seen) = spawn_checkpoint_watcher(tmp.clone(), |_| {});
         std::fs::write(tmp.join("a.ply"), b"").unwrap();

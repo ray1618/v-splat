@@ -114,7 +114,7 @@ export function App() {
   const handleExport = async () => {
     if (!selected) return;
     const dest = await saveDialog({
-      defaultPath: "rayscape-export.ply",
+      defaultPath: "v-splat-export.ply",
       filters: [{ name: "Gaussian Splat PLY", extensions: ["ply"] }],
     });
     if (!dest) return;

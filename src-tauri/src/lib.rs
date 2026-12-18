@@ -23,7 +23,7 @@ pub fn run() {
         .setup(|app| {
             // Log app data dir for debugging
             if let Some(data_dir) = app.path().app_data_dir().ok() {
-                println!("Rayscape app data dir: {}", data_dir.display());
+                println!("V-Splat app data dir: {}", data_dir.display());
             }
             Ok(())
         })
@@ -42,5 +42,5 @@ pub fn run() {
             commands::save_settings,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Rayscape");
+        .expect("error while running V-Splat");
 }

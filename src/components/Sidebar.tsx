@@ -30,7 +30,7 @@ export function Sidebar({ projects, selectedId, onSelect, onCreate, onDelete, on
   return (
     <aside class="sidebar">
       <div class="sidebar-header">
-        <h2>Rayscape</h2>
+        <h2>V-Splat</h2>
       </div>
 
       <div class="sidebar-actions">

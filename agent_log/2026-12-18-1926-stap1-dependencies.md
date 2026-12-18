@@ -3,7 +3,7 @@
 **Model/Agent:** Mistral Large (latest) via OpenCode Code Mode
 
 ## Wat is gedaan
-1. Git repository geïnitialiseerd in `/Users/ray/git/opleiding/Rayscape` (branch: `main`, leeg)
+1. Git repository geïnitialiseerd in `/Users/ray/git/opleiding/V-Splat` (branch: `main`, leeg)
 2. **ffmpeg 9.1** — was al aanwezig via Homebrew, opnieuw geïnstalleerd om x265-link issue op te lossen
 3. **colmap 4.2.1** — geïnstalleerd via `brew install colmap` (CPU-only build, geen GPU support)
 4. **brush-cli 0.3.0** — prebuilt Apple Silicon binary gedownload van GitHub releases (v0.3.0), geplaatst in `~/.local/bin/brush`

@@ -5,9 +5,9 @@
 //! Run: cargo run --example test_pipeline
 //! Duurt een paar minuten (SIFT + matching + mapping + training op Metal).
 
-use rayscape_lib::binary_resolver::BinaryResolver;
-use rayscape_lib::pipeline::{brush, colmap, ffmpeg, run_process, PipelineJob};
-use rayscape_lib::projects::ColmapParams;
+use v_splat_lib::binary_resolver::BinaryResolver;
+use v_splat_lib::pipeline::{brush, colmap, ffmpeg, run_process, PipelineJob};
+use v_splat_lib::projects::ColmapParams;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 fn main() -> anyhow::Result<()> {
     let resolver = BinaryResolver::new();
-    let tmp = std::env::temp_dir().join(format!("rayscape-pipeline-e2e-{}", uuid::Uuid::new_v4()));
+    let tmp = std::env::temp_dir().join(format!("v-splat-pipeline-e2e-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&tmp)?;
     let job = PipelineJob::new();
 

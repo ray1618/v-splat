@@ -1,4 +1,4 @@
-# Rayscape
+# V-Splat
 
 Lokale macOS (Apple Silicon) desktop-app om **video's om te zetten in 3D Gaussian Splats** en ze direct in een interactieve 3D-viewport te bekijken en bij te sturen.
 
@@ -11,7 +11,7 @@ Lokale macOS (Apple Silicon) desktop-app om **video's om te zetten in 3D Gaussia
 - **Splat training** — Brush (Metal-native, headless) met **live checkpoints** die direct in de viewer verschijnen zonder camera-reset
 - **PlayCanvas 3D-viewer** — Orbit + Free-fly (WASD + muis) camera, oriëntatie-correctie (X/Y/Z), achtergrondkleur, live stats overlay (splat count · FPS)
 - **Presets** — Snel (~70 frames, 5k steps) · Gebalanceerd (~140 frames, 15k steps) · Detail (~240 frames, 30k steps)
-- **Projectbeheer** — projectmap in `~/Movies/Rayscape/<id>/`, fases individually (her)startbaar, annuleren op elk moment
+- **Projectbeheer** — projectmap in `~/Movies/V-Splat/<id>/`, fases individually (her)startbaar, annuleren op elk moment
 - **Export** — `.ply` opslaan + "Toon in Finder"
 
 ## Vereisten
@@ -42,7 +42,7 @@ Bij opstarten checkt de ⚙ preflight welke tools gevonden zijn (versie + pad).
 ## Projectstructuur
 
 ```
-rayscape/
+v-splat/
 ├── src/                  # Preact + TypeScript frontend
 │   ├── App.tsx           # studio-layout (sidebar | viewport | inspector)
 │   ├── components/       # Sidebar, PipelinePanel, InspectorPanel, SettingsModal
@@ -69,7 +69,7 @@ final.ply ◄── Brush training (checkpoints live) ◄── COLMAP sparse/0
    └────────────── colmap/images symlink ─────────────────────┘
 ```
 
-Per project (in `~/Movies/Rayscape/<id>/`): `project.json`, `frames/`, `colmap/` (database.db, sparse/0, images→frames symlink), `exports/` (export_*.ply + final.ply).
+Per project (in `~/Movies/V-Splat/<id>/`): `project.json`, `frames/`, `colmap/` (database.db, sparse/0, images→frames symlink), `exports/` (export_*.ply + final.ply).
 
 ## Tests
 
@@ -85,5 +85,5 @@ cargo run --example test_pipeline     # VOLLEDIGE pipeline e2e: video → splat
 ## Let op
 
 - PlayCanvas' PLY parser accepteert **alleen `binary_little_endian`** PLY (geen ascii)
-- COLMAP 4.x schrijft binair (`*.bin`) — Rayscape runt automatisch `model_converter` naar TXT
+- COLMAP 4.x schrijft binair (`*.bin`) — V-Splat runt automatisch `model_converter` naar TXT
 - De Homebrew COLMAP build is CPU-only; bundle adjustment draait op CPU

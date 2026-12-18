@@ -1,11 +1,11 @@
 [package]
-name = "rayscape"
+name = "v-splat"
 version = "0.1.0"
 description = "Local macOS app to convert video into 3D Gaussian Splats"
 edition = "2021"
 
 [lib]
-name = "rayscape_lib"
+name = "v_splat_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

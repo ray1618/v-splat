@@ -1,7 +1,7 @@
-# Implementatieplan — Rayscape (Mac 3D Gaussian Splatting App)
+# Implementatieplan — V-Splat (Mac 3D Gaussian Splatting App)
 
 ## 1. Doel & Overzicht
-**Rayscape** is een lokale macOS (Apple Silicon) desktop-applicatie waarmee je video's omzet in 3D Gaussian Splats en ze direct in een interactieve 3D-viewport bekijkt en bijstuurt.
+**V-Splat** is een lokale macOS (Apple Silicon) desktop-applicatie waarmee je video's omzet in 3D Gaussian Splats en ze direct in een interactieve 3D-viewport bekijkt en bijstuurt.
 
 ### Gekozen Stack
 - **Desktop shell & backend**: Tauri v2 (Rust)
@@ -16,9 +16,9 @@
 
 ## 2. Projectstructuur & Data Model
 
-### Codebase in `/Users/ray/git/opleiding/rayscape`
+### Codebase in `/Users/ray/git/opleiding/v-splat`
 ```text
-rayscape/
+v-splat/
 ├── package.json
 ├── tsconfig.json
 ├── vite.config.ts
@@ -54,7 +54,7 @@ rayscape/
         └── commands.rs         # Tauri commands voor frontend
 ```
 
-### Opslag per Project (standaard `~/Movies/Rayscape/<project-id>/`)
+### Opslag per Project (standaard `~/Movies/V-Splat/<project-id>/`)
 ```text
 <project-id>/
 ├── project.json     # Naam, bronvideo, gekozen preset/opties, fase-status, oriëntatie (X/Y/Z)
@@ -122,7 +122,7 @@ rayscape/
    - `brew install colmap` en `brush` installeren (prebuilt macOS binary of `cargo build --release` uit `ArthurBrussee/brush`).
    - Exacte CLI-flags en versies vaststellen met `colmap -h` / `colmap global_mapper -h` en `brush --help`.
 2. **Tauri + Preact + PlayCanvas scaffolden**:
-   - Project initialiseren in `/Users/ray/git/opleiding/rayscape` (`package.json`, Vite, Preact, TypeScript, PlayCanvas, Tauri v2).
+   - Project initialiseren in `/Users/ray/git/opleiding/v-splat` (`package.json`, Vite, Preact, TypeScript, PlayCanvas, Tauri v2).
 3. **Rust Backend & Pipeline bouwen**:
    - `BinaryResolver`, `ProjectStore`, `sharpness.rs`, `ffmpeg.rs`, `colmap.rs`, `brush.rs`, `commands.rs`.
    - Unit tests voor `BinaryResolver`, `ProjectStore` en `sharpness.rs`.

@@ -3,14 +3,14 @@
 //!
 //! Run: cargo run --example test_frames
 
-use rayscape_lib::binary_resolver::BinaryResolver;
-use rayscape_lib::pipeline::ffmpeg;
+use v_splat_lib::binary_resolver::BinaryResolver;
+use v_splat_lib::pipeline::ffmpeg;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() -> anyhow::Result<()> {
     let resolver = BinaryResolver::new();
-    let tmp = std::env::temp_dir().join(format!("rayscape-e2e-{}", uuid::Uuid::new_v4()));
+    let tmp = std::env::temp_dir().join(format!("v-splat-e2e-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&tmp)?;
 
     // 1. Genereer een 8s testvideo met beweging + ruis (zodat niet alles even scherp is)

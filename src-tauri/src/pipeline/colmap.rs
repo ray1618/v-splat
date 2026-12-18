@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn parse_stats_counts_correctly() {
-        let tmp = std::env::temp_dir().join(format!("rayscape-colmap-test-{}", uuid::Uuid::new_v4()));
+        let tmp = std::env::temp_dir().join(format!("v-splat-colmap-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tmp).unwrap();
         // 3 images = 6 data lines in images.txt
         write_colmap_txt(&tmp.join("images.txt"), &["1 a", "1 b", "2 a", "2 b", "3 a", "3 b"]);
@@ -202,7 +202,7 @@ mod tests {
 
     #[test]
     fn count_frames_only_jpg() {
-        let tmp = std::env::temp_dir().join(format!("rayscape-cf-test-{}", uuid::Uuid::new_v4()));
+        let tmp = std::env::temp_dir().join(format!("v-splat-cf-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tmp).unwrap();
         std::fs::write(tmp.join("a.jpg"), b"x").unwrap();
         std::fs::write(tmp.join("b.jpg"), b"x").unwrap();
@@ -213,7 +213,7 @@ mod tests {
 
     #[test]
     fn images_symlink_created() {
-        let tmp = std::env::temp_dir().join(format!("rayscape-link-test-{}", uuid::Uuid::new_v4()));
+        let tmp = std::env::temp_dir().join(format!("v-splat-link-test-{}", uuid::Uuid::new_v4()));
         let frames = tmp.join("frames");
         let colmap = tmp.join("colmap");
         std::fs::create_dir_all(&frames).unwrap();

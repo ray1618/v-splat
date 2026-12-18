@@ -114,7 +114,7 @@ impl ProjectStore {
 
     pub fn default_root() -> PathBuf {
         let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-        Path::new(&home).join("Movies").join("Rayscape")
+        Path::new(&home).join("Movies").join("V-Splat")
     }
 
     fn project_path(&self, id: &str) -> PathBuf {
@@ -196,7 +196,7 @@ mod tests {
 
     #[test]
     fn create_and_load() {
-        let tmp = std::env::temp_dir().join(format!("rayscape-test-{}", uuid::Uuid::new_v4()));
+        let tmp = std::env::temp_dir().join(format!("v-splat-test-{}", uuid::Uuid::new_v4()));
         let store = ProjectStore::new(tmp.clone());
         let p = store.create("Test", None, Preset::Gebalanceerd).unwrap();
         let loaded = store.load(&p.id).unwrap();

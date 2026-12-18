@@ -4,17 +4,17 @@
 //!
 //! Run: cargo run --example test_colmap
 
-use rayscape_lib::binary_resolver::BinaryResolver;
-use rayscape_lib::pipeline::colmap;
-use rayscape_lib::pipeline::PipelineJob;
-use rayscape_lib::projects::ColmapParams;
+use v_splat_lib::binary_resolver::BinaryResolver;
+use v_splat_lib::pipeline::colmap;
+use v_splat_lib::pipeline::PipelineJob;
+use v_splat_lib::projects::ColmapParams;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
 fn main() -> anyhow::Result<()> {
     let resolver = BinaryResolver::new();
-    let tmp = std::env::temp_dir().join(format!("rayscape-colmap-e2e-{}", uuid::Uuid::new_v4()));
+    let tmp = std::env::temp_dir().join(format!("v-splat-colmap-e2e-{}", uuid::Uuid::new_v4()));
     let frames_dir = tmp.join("frames");
     std::fs::create_dir_all(&frames_dir)?;
 
