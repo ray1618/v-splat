@@ -1,6 +1,6 @@
 // Typed wrappers rond Tauri invoke() en events
 
-import { invoke, Channel } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import type { Project, Preset, Settings, ToolInfo, PipelineLogEvent, CheckpointEvent } from "../types";
 
@@ -11,8 +11,8 @@ export const api = {
     invoke<Project>("create_project", { name, sourceVideo, preset }),
   deleteProject: (id: string) => invoke<void>("delete_project", { id }),
   openProject: (id: string) => invoke<Project>("open_project", { id }),
-  runPipelinePhase: (projectId: string, phase: string, onLog: Channel<string>) =>
-    invoke<void>("run_pipeline_phase", { projectId, phase, onLog }),
+  runPipelinePhase: (projectId: string, phase: string) =>
+    invoke<void>("run_pipeline_phase", { projectId, phase }),
   cancelPipeline: (projectId: string) => invoke<void>("cancel_pipeline", { projectId }),
   loadSplatFile: (path: string) => invoke<string>("load_splat_file", { path }),
   exportSplat: (projectId: string, dest: string) => invoke<void>("export_splat", { projectId, dest }),
@@ -20,10 +20,23 @@ export const api = {
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
 };
 
+export interface PhaseEvent {
+  project_id: string;
+  phase: string;
+  state: string;
+  detail: string | null;
+}
+
 export async function onPipelineLog(
   handler: (event: PipelineLogEvent) => void
 ): Promise<UnlistenFn> {
   return listen<PipelineLogEvent>("pipeline-log", (e) => handler(e.payload));
+}
+
+export async function onPipelinePhase(
+  handler: (event: PhaseEvent) => void
+): Promise<UnlistenFn> {
+  return listen<PhaseEvent>("pipeline-phase", (e) => handler(e.payload));
 }
 
 export async function onCheckpoint(

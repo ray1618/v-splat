@@ -1,6 +1,211 @@
-//! Pipeline orchestratie: ffmpeg → colmap → brush.
-//! Wordt in stap 3 volledig uitgewerkt.
+//! Pipeline orchestratie: event-streaming, proces-annulering, fase-runners.
 
 pub mod brush;
 pub mod colmap;
 pub mod ffmpeg;
+
+use serde::Serialize;
+use std::io::{BufRead, BufReader};
+use std::path::Path;
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter};
+
+use crate::binary_resolver::BinaryResolver;
+use crate::projects::{PhaseState, Project};
+
+#[derive(Clone, Serialize)]
+pub struct LogEvent {
+    pub project_id: String,
+    pub phase: String,
+    pub line: String,
+}
+
+#[derive(Clone, Serialize)]
+pub struct PhaseEvent {
+    pub project_id: String,
+    pub phase: String,
+    pub state: String,
+    pub detail: Option<String>,
+}
+
+pub fn emit_log(app: &AppHandle, project_id: &str, phase: &str, line: &str) {
+    let _ = app.emit(
+        "pipeline-log",
+        LogEvent {
+            project_id: project_id.to_string(),
+            phase: phase.to_string(),
+            line: line.to_string(),
+        },
+    );
+}
+
+pub fn emit_phase(app: &AppHandle, project_id: &str, phase: &str, state: &str, detail: Option<String>) {
+    let _ = app.emit(
+        "pipeline-phase",
+        PhaseEvent {
+            project_id: project_id.to_string(),
+            phase: phase.to_string(),
+            state: state.to_string(),
+            detail,
+        },
+    );
+}
+
+/// Gedeelde state van een lopende pipeline-job (annulering + kindproces).
+pub struct PipelineJob {
+    cancel: Arc<AtomicBool>,
+    child: Arc<Mutex<Option<Child>>>,
+}
+
+impl PipelineJob {
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            cancel: Arc::new(AtomicBool::new(false)),
+            child: Arc::new(Mutex::new(None)),
+        })
+    }
+
+    pub fn cancel(&self) {
+        self.cancel.store(true, Ordering::SeqCst);
+        if let Some(mut c) = self.child.lock().unwrap().take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.cancel.load(Ordering::SeqCst)
+    }
+}
+
+/// Spawn een extern proces en stream stdout+stderr regel-voor-regel naar pipeline-log events.
+/// Poll de cancel-flag; bij annulering wordt het kindproces gekilld.
+pub fn run_streaming(
+    app: &AppHandle,
+    project_id: &str,
+    phase: &str,
+    cmd: &mut Command,
+    job: &PipelineJob,
+) -> anyhow::Result<ExitStatus> {
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = cmd.spawn()?;
+
+    let stdout = child.stdout.take().expect("stdout piped");
+    let stderr = child.stderr.take().expect("stderr piped");
+
+    let app_out = app.clone();
+    let pid_out = project_id.to_string();
+    let ph_out = phase.to_string();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().flatten() {
+            emit_log(&app_out, &pid_out, &ph_out, &line);
+        }
+    });
+
+    let app_err = app.clone();
+    let pid_err = project_id.to_string();
+    let ph_err = phase.to_string();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stderr).lines().flatten() {
+            emit_log(&app_err, &pid_err, &ph_err, &line);
+        }
+    });
+
+    loop {
+        if job.is_cancelled() {
+            let _ = child.kill();
+            let _ = child.wait();
+            anyhow::bail!("proces geannuleerd door gebruiker");
+        }
+        match child.try_wait()? {
+            Some(status) => return Ok(status),
+            None => std::thread::sleep(Duration::from_millis(100)),
+        }
+    }
+}
+
+/// Fase 1: video → scherpe frames in <project>/frames/.
+pub fn run_frames_phase(
+    app: &AppHandle,
+    resolver: &BinaryResolver,
+    project: &Project,
+    job: &Arc<PipelineJob>,
+) -> anyhow::Result<usize> {
+    let phase = "frames";
+    let project_dir = Path::new(&project.dir);
+    let frames_dir = project_dir.join("frames");
+    let tmp_dir = project_dir.join("frames_tmp");
+
+    let video_path = project
+        .source_video
+        .as_ref()
+        .ok_or_else(|| anyhow::anyhow!("project heeft geen bronvideo"))?;
+
+    let preset = project.preset.frame_params();
+
+    // 1. Probe
+    let info = ffmpeg::probe_video(resolver, Path::new(video_path))?;
+    emit_log(
+        app,
+        &project.id,
+        phase,
+        &format!(
+            "Video: {:.1}s @ {:.1} fps, {}x{} — preset: {} frames max {}px",
+            info.duration, info.fps, info.width, info.height, preset.target_frames, preset.max_width
+        ),
+    );
+
+    // 2. Extract candidates via ffmpeg (streaming)
+    std::fs::create_dir_all(&tmp_dir)?;
+    let ffmpeg = resolver
+        .resolve("ffmpeg")
+        .ok_or_else(|| anyhow::anyhow!("ffmpeg niet gevonden"))?;
+    let mut cmd = ffmpeg::build_extract_command(
+        &ffmpeg,
+        Path::new(video_path),
+        &tmp_dir,
+        preset,
+        &info,
+    );
+    let status = run_streaming(app, &project.id, phase, &mut cmd, job)?;
+    if !status.success() {
+        anyhow::bail!("ffmpeg extractie exit code {:?}", status.code());
+    }
+    if job.is_cancelled() {
+        anyhow::bail!("geannuleerd tijdens extractie");
+    }
+
+    // 3. Sharpness-selectie
+    let candidates = ffmpeg::collect_candidates(&tmp_dir)?;
+    emit_log(
+        app,
+        &project.id,
+        phase,
+        &format!("{} kandidaat-frames, selecteer scherpste…", candidates.len()),
+    );
+
+    let job_clone = job.clone();
+    let count = ffmpeg::select_sharp_frames(
+        &candidates,
+        &frames_dir,
+        preset.target_frames,
+        &|line| emit_log(app, &project.id, phase, line),
+        &|| job_clone.is_cancelled(),
+    )?;
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+    Ok(count)
+}
+
+/// Zet phase-status in project.
+pub fn set_phase(project: &mut Project, phase: &str, state: PhaseState) {
+    match phase {
+        "frames" => project.phase_status.frames = state,
+        "colmap" => project.phase_status.colmap = state,
+        "brush" => project.phase_status.brush = state,
+        _ => {}
+    }
+}

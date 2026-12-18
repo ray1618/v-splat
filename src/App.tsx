@@ -6,7 +6,7 @@ import { PipelinePanel } from "./components/PipelinePanel";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { SettingsModal } from "./components/SettingsModal";
 import { PlayCanvasViewer } from "./viewer/PlayCanvasViewer";
-import { api } from "./services/tauri";
+import { api, onPipelinePhase } from "./services/tauri";
 import type { Orientation, PhaseStatus, Preset, Project, Settings, ToolInfo } from "./types";
 
 const DEFAULT_BG = "#1a1a1f";
@@ -73,10 +73,26 @@ export function App() {
     console.log("Open losse splat — TODO");
   };
 
+  // Luister naar phase events om status live te updaten
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    const mapState = (s: string): "todo" | "running" | "done" | "failed" =>
+      s === "done" ? "done" : s === "failed" ? "failed" : s === "running" ? "running" : "todo";
+    onPipelinePhase((e) => {
+      const update = (p: Project) =>
+        p.id === e.project_id
+          ? { ...p, phase_status: { ...p.phase_status, [e.phase]: mapState(e.state) } as Project["phase_status"] }
+          : p;
+      setSelected((prev) => (prev ? update(prev) : prev));
+      setProjects((prev) => prev.map(update));
+    }).then((u) => (unlisten = u));
+    return () => unlisten?.();
+  }, []);
+
   const handleRunPhase = async (phase: string) => {
     if (!selected) return;
     try {
-      await api.runPipelinePhase(selected.id, phase, new (await import("@tauri-apps/api/core")).Channel<string>());
+      await api.runPipelinePhase(selected.id, phase);
     } catch (e) {
       console.error(e);
     }

@@ -1,15 +1,24 @@
-mod binary_resolver;
-mod commands;
-mod pipeline;
-mod projects;
-mod sharpness;
+pub mod binary_resolver;
+pub mod commands;
+pub mod pipeline;
+pub mod projects;
+pub mod sharpness;
 
+use commands::AppState;
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let store = projects::ProjectStore::new(projects::ProjectStore::default_root());
+    let _ = std::fs::create_dir_all(&store.root);
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .manage(AppState {
+            store: std::sync::Mutex::new(store),
+            resolver: std::sync::Mutex::new(binary_resolver::BinaryResolver::new()),
+            active_job: std::sync::Mutex::new(None),
+        })
         .setup(|app| {
             // Log app data dir for debugging
             if let Some(data_dir) = app.path().app_data_dir().ok() {

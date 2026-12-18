@@ -23,6 +23,27 @@ pub enum Preset {
     Detail,
 }
 
+impl Preset {
+    /// Frame-extractie parameters per preset (fase 1).
+    pub fn frame_params(&self) -> crate::pipeline::ffmpeg::FramePreset {
+        use crate::pipeline::ffmpeg::FramePreset;
+        match self {
+            Preset::Snel => FramePreset { target_frames: 70, max_width: 1080 },
+            Preset::Gebalanceerd => FramePreset { target_frames: 140, max_width: 1600 },
+            Preset::Detail => FramePreset { target_frames: 240, max_width: 2160 },
+        }
+    }
+
+    /// Brush training steps per preset (fase 3).
+    pub fn brush_steps(&self) -> u32 {
+        match self {
+            Preset::Snel => 5_000,
+            Preset::Gebalanceerd => 15_000,
+            Preset::Detail => 30_000,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PhaseStatus {
     pub frames: PhaseState,

@@ -98,6 +98,21 @@ impl Default for BinaryResolver {
     }
 }
 
+impl Clone for BinaryResolver {
+    fn clone(&self) -> Self {
+        Self {
+            overrides: self.overrides.clone(),
+        }
+    }
+}
+
+impl BinaryResolver {
+    /// Kloon voor gebruik buiten een Mutex-guard.
+    pub fn clone_resolver(&self) -> Self {
+        self.clone()
+    }
+}
+
 fn shellexpand(s: &str) -> String {
     if let Some(rest) = s.strip_prefix("~/") {
         if let Some(home) = std::env::var("HOME").ok() {
