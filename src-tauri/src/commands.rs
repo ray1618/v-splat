@@ -38,8 +38,13 @@ pub fn create_project(
     source_video: Option<String>,
     preset: Preset,
 ) -> Result<Project, String> {
+    if name.trim().is_empty() {
+        return Err("Projectnaam mag niet leeg zijn".to_string());
+    }
     let store = state.store.lock().unwrap();
-    store.create(&name, source_video, preset).map_err(|e| e.to_string())
+    store
+        .create(&name, source_video, preset)
+        .map_err(|e| format!("Kon project niet aanmaken in {}: {}", store.root.display(), e))
 }
 
 #[tauri::command]

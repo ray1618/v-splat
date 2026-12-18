@@ -27,6 +27,7 @@ export function App() {
   const [background, setBackground] = useState(DEFAULT_BG);
   const [orientation, setOrientation] = useState<Orientation>({ x: 0, y: 0, z: 0 });
   const [viewerError, setViewerError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraModeName>("orbit");
 
   // Init viewer + load data
@@ -68,9 +69,14 @@ export function App() {
   };
 
   const handleCreate = async (name: string, video: string | null, preset: Preset) => {
-    const p = await api.createProject(name, video, preset);
-    setProjects((prev) => [p, ...prev]);
-    setSelected(p);
+    setCreateError(null);
+    try {
+      const p = await api.createProject(name, video, preset);
+      setProjects((prev) => [p, ...prev]);
+      setSelected(p);
+    } catch (e) {
+      setCreateError(String(e));
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -175,6 +181,8 @@ export function App() {
         onCreate={handleCreate}
         onDelete={handleDelete}
         onOpenSplat={handleOpenSplat}
+        createError={createError}
+        onClearError={() => setCreateError(null)}
       />
 
       <main class="main-area">

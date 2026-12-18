@@ -11,23 +11,31 @@ interface Props {
   projects: Project[];
   selectedId: string | null;
   onSelect: (project: Project) => void;
-  onCreate: (name: string, video: string | null, preset: Preset) => void;
+  onCreate: (name: string, video: string | null, preset: Preset) => Promise<void>;
   onDelete: (id: string) => void;
   onOpenSplat: () => void;
+  createError: string | null;
+  onClearError: () => void;
 }
 
-export function Sidebar({ projects, selectedId, onSelect, onCreate, onDelete, onOpenSplat }: Props) {
+export function Sidebar({ projects, selectedId, onSelect, onCreate, onDelete, onOpenSplat, createError, onClearError }: Props) {
   const [showNew, setShowNew] = useState(false);
   const [newName, setNewName] = useState("");
   const [newVideo, setNewVideo] = useState<string | null>(null);
   const [newPreset, setNewPreset] = useState<Preset>("gebalanceerd");
+  const [creating, setCreating] = useState(false);
 
-  const handleCreate = () => {
-    if (!newName.trim()) return;
-    onCreate(newName.trim(), newVideo, newPreset);
-    setNewName("");
-    setNewVideo(null);
-    setShowNew(false);
+  const handleCreate = async () => {
+    if (!newName.trim() || creating) return;
+    setCreating(true);
+    try {
+      await onCreate(newName.trim(), newVideo, newPreset);
+      setNewName("");
+      setNewVideo(null);
+      setShowNew(false);
+    } finally {
+      setCreating(false);
+    }
   };
 
   const handlePickVideo = async () => {
@@ -57,10 +65,17 @@ export function Sidebar({ projects, selectedId, onSelect, onCreate, onDelete, on
         <div class="new-project-form">
           <input
             type="text"
-            placeholder="Projectnaam"
+            placeholder="Projectnaam *"
             value={newName}
-            onInput={(e) => setNewName((e.target as HTMLInputElement).value)}
+            onInput={(e) => {
+              setNewName((e.target as HTMLInputElement).value);
+              onClearError();
+            }}
           />
+          {!newName.trim() && (
+            <span class="form-hint">Vul eerst een projectnaam in</span>
+          )}
+          {createError && <div class="form-error">⚠ {createError}</div>}
           <button type="button" class="btn" onClick={handlePickVideo}>
             📁 {newVideo ? "Video wijzigen…" : "Kies video…"}
           </button>
@@ -86,8 +101,8 @@ export function Sidebar({ projects, selectedId, onSelect, onCreate, onDelete, on
               <option value={key}>{label}</option>
             ))}
           </select>
-          <button class="btn primary" onClick={handleCreate}>
-            Aanmaken
+          <button class="btn primary" onClick={handleCreate} disabled={!newName.trim() || creating}>
+            {creating ? "Aanmaken…" : "Aanmaken"}
           </button>
         </div>
       )}
