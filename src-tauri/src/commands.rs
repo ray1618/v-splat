@@ -127,7 +127,18 @@ fn run_phase(
             let count = pipeline::run_frames_phase(app, &resolver, project, job)?;
             Ok(format!("{} frames geselecteerd", count))
         }
-        "colmap" => Err(anyhow::anyhow!("COLMAP fase nog niet geïmplementeerd (fase 2 van stap 3)")),
+        "colmap" => {
+            if project.phase_status.frames != PhaseState::Done {
+                return Err(anyhow::anyhow!(
+                    "fase 'frames' is nog niet voltooid — draai die eerst"
+                ));
+            }
+            let stats = pipeline::run_colmap_phase(app, &resolver, project, job)?;
+            Ok(format!(
+                "COLMAP klaar: {} images, {} cameras, {} 3D points",
+                stats.images_registered, stats.cameras, stats.points3d
+            ))
+        }
         "brush" => Err(anyhow::anyhow!("Brush fase nog niet geïmplementeerd (fase 3 van stap 3)")),
         other => Err(anyhow::anyhow!("onbekende fase: {}", other)),
     }

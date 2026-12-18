@@ -42,6 +42,27 @@ impl Preset {
             Preset::Detail => 30_000,
         }
     }
+
+    /// COLMAP matcher/mapper keuze per preset (fase 2).
+    pub fn colmap_params(&self) -> ColmapParams {
+        match self {
+            Preset::Snel | Preset::Gebalanceerd => ColmapParams {
+                matcher: "sequential_matcher",
+                mapper: "global_mapper",
+            },
+            Preset::Detail => ColmapParams {
+                matcher: "exhaustive_matcher",
+                mapper: "mapper",
+            },
+        }
+    }
+}
+
+/// COLMAP fase-2 parameters.
+#[derive(Debug, Clone, Copy)]
+pub struct ColmapParams {
+    pub matcher: &'static str,
+    pub mapper: &'static str,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

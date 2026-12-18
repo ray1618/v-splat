@@ -81,36 +81,29 @@ impl PipelineJob {
     }
 }
 
-/// Spawn een extern proces en stream stdout+stderr regel-voor-regel naar pipeline-log events.
-/// Poll de cancel-flag; bij annulering wordt het kindproces gekilld.
-pub fn run_streaming(
-    app: &AppHandle,
-    project_id: &str,
-    phase: &str,
-    cmd: &mut Command,
-    job: &PipelineJob,
-) -> anyhow::Result<ExitStatus> {
+/// Generieke proces-runner: spawn, stream stdout+stderr regel-voor-regel naar `log`,
+/// poll de cancel-flag (bij true wordt het kindproces gekilld).
+pub fn run_process<L>(cmd: &mut Command, job: &PipelineJob, log: L) -> anyhow::Result<ExitStatus>
+where
+    L: Fn(&str) + Send + Sync + 'static,
+{
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn()?;
 
     let stdout = child.stdout.take().expect("stdout piped");
     let stderr = child.stderr.take().expect("stderr piped");
 
-    let app_out = app.clone();
-    let pid_out = project_id.to_string();
-    let ph_out = phase.to_string();
+    let log = Arc::new(log);
+    let log_out = log.clone();
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().flatten() {
-            emit_log(&app_out, &pid_out, &ph_out, &line);
+            log_out(&line);
         }
     });
-
-    let app_err = app.clone();
-    let pid_err = project_id.to_string();
-    let ph_err = phase.to_string();
+    let log_err = log.clone();
     std::thread::spawn(move || {
         for line in BufReader::new(stderr).lines().flatten() {
-            emit_log(&app_err, &pid_err, &ph_err, &line);
+            log_err(&line);
         }
     });
 
@@ -125,6 +118,22 @@ pub fn run_streaming(
             None => std::thread::sleep(Duration::from_millis(100)),
         }
     }
+}
+
+/// Spawn een extern proces en stream stdout+stderr naar pipeline-log events.
+pub fn run_streaming(
+    app: &AppHandle,
+    project_id: &str,
+    phase: &str,
+    cmd: &mut Command,
+    job: &PipelineJob,
+) -> anyhow::Result<ExitStatus> {
+    let app = app.clone();
+    let project_id = project_id.to_string();
+    let phase = phase.to_string();
+    run_process(cmd, job, move |line| {
+        emit_log(&app, &project_id, &phase, line);
+    })
 }
 
 /// Fase 1: video → scherpe frames in <project>/frames/.
@@ -198,6 +207,22 @@ pub fn run_frames_phase(
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
     Ok(count)
+}
+
+/// Fase 2: COLMAP camera poses (met Tauri event-streaming).
+pub fn run_colmap_phase(
+    app: &AppHandle,
+    resolver: &BinaryResolver,
+    project: &Project,
+    job: &Arc<PipelineJob>,
+) -> anyhow::Result<colmap::ColmapStats> {
+    let params = project.preset.colmap_params();
+    let app = app.clone();
+    let project_id = project.id.clone();
+    let dir = project.dir.clone();
+    colmap::run_colmap(resolver, Path::new(&dir), params, move |line| {
+        emit_log(&app, &project_id, "colmap", line);
+    }, job)
 }
 
 /// Zet phase-status in project.
