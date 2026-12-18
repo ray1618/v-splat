@@ -13,6 +13,7 @@ export class PlayCanvasViewer {
   private splatEntity: pc.Entity | null = null;
   private splatAsset: pc.Asset | null = null;
   private statsCallback?: (stats: ViewerStats) => void;
+  private errorCallback?: (message: string) => void;
   private orientation = { x: 0, y: 0, z: 0 };
   private orbitYaw = 0;
   private orbitPitch = -0.3;
@@ -125,11 +126,17 @@ export class PlayCanvasViewer {
     const asset = new pc.Asset(`splat-${Date.now()}`, "gsplat", { url });
     this.app.assets.add(asset);
 
-    await new Promise<void>((resolve, reject) => {
-      asset.on("load", () => resolve());
-      asset.on("error", (err: unknown) => reject(new Error(`gsplat load failed (${ext}): ${err}`)));
-      this.app.assets.load(asset);
-    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        asset.on("load", () => resolve());
+        asset.on("error", (err: unknown) => reject(new Error(`gsplat load failed (${ext}): ${err}`)));
+        this.app.assets.load(asset);
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.errorCallback?.(msg);
+      throw err;
+    }
 
     // Vervang bestaand splat (zonder camera te resetten)
     if (this.splatEntity) {
@@ -195,6 +202,10 @@ export class PlayCanvasViewer {
 
   onStats(handler: (stats: ViewerStats) => void) {
     this.statsCallback = handler;
+  }
+
+  onError(handler: (message: string) => void) {
+    this.errorCallback = handler;
   }
 
   destroy() {

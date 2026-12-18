@@ -158,6 +158,21 @@ body {
   cursor: pointer;
 }
 
+.viewer-error {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 60px;
+  background: rgba(224, 91, 91, 0.15);
+  border: 1px solid var(--danger);
+  color: #ffb4b4;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  z-index: 10;
+}
+
 .settings-btn:hover {
   background: var(--bg-hover);
 }

@@ -25,12 +25,14 @@ export function App() {
   const [stats, setStats] = useState<{ splatCount: number; fps: number } | null>(null);
   const [background, setBackground] = useState(DEFAULT_BG);
   const [orientation, setOrientation] = useState<Orientation>({ x: 0, y: 0, z: 0 });
+  const [viewerError, setViewerError] = useState<string | null>(null);
 
   // Init viewer + load data
   useEffect(() => {
     if (canvasRef.current && !viewerRef.current) {
       const viewer = new PlayCanvasViewer(canvasRef.current);
       viewer.onStats(setStats);
+      viewer.onError((msg) => setViewerError(msg));
       viewerRef.current = viewer;
     }
     api.getToolStatus().then(setTools).catch(console.error);
@@ -91,12 +93,13 @@ export function App() {
       filters: [{ name: "Gaussian Splat", extensions: ["ply", "splat", "spz", "sog"] }],
     });
     if (typeof file === "string" && viewerRef.current) {
+      setViewerError(null);
       try {
         const url = api.assetUrl(file);
         await viewerRef.current.loadSplat(url);
       } catch (err) {
         console.error("splat laden faalde:", err);
-        alert(`Kon splat niet laden: ${err}`);
+        setViewerError(`Kon splat niet laden: ${err}`);
       }
     }
   };
@@ -170,6 +173,11 @@ export function App() {
       <main class="main-area">
         <div class="viewport-wrap">
           <canvas ref={canvasRef} class="viewport" />
+          {viewerError && (
+            <div class="viewer-error" onClick={() => setViewerError(null)}>
+              ⚠ {viewerError} — klik om te sluiten
+            </div>
+          )}
           <button class="settings-btn" onClick={() => setShowSettings(true)} title="Instellingen">
             ⚙
           </button>
