@@ -8,6 +8,7 @@ import { PipelinePanel } from "./components/PipelinePanel";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { SettingsModal } from "./components/SettingsModal";
 import { PlayCanvasViewer } from "./viewer/PlayCanvasViewer";
+import { CAMERA_MODES, type CameraModeName } from "./viewer/cameraControllers";
 import { api, onPipelinePhase, onCheckpoint } from "./services/tauri";
 import type { Orientation, PhaseStatus, Preset, Project, Settings, ToolInfo } from "./types";
 
@@ -26,6 +27,7 @@ export function App() {
   const [background, setBackground] = useState(DEFAULT_BG);
   const [orientation, setOrientation] = useState<Orientation>({ x: 0, y: 0, z: 0 });
   const [viewerError, setViewerError] = useState<string | null>(null);
+  const [cameraMode, setCameraMode] = useState<CameraModeName>("orbit");
 
   // Init viewer + load data
   useEffect(() => {
@@ -54,6 +56,11 @@ export function App() {
   useEffect(() => {
     viewerRef.current?.setOrientation(orientation.x, orientation.y, orientation.z);
   }, [orientation]);
+
+  // Apply camera mode
+  useEffect(() => {
+    viewerRef.current?.setCameraMode(cameraMode);
+  }, [cameraMode]);
 
   const handleSelect = (p: Project) => {
     setSelected(p);
@@ -186,6 +193,18 @@ export function App() {
           <button class="settings-btn" onClick={() => setShowSettings(true)} title="Instellingen">
             ⚙
           </button>
+          <div class="camera-mode-toggle">
+            {CAMERA_MODES.map((m) => (
+              <button
+                key={m.id}
+                class={cameraMode === m.id ? "btn small active" : "btn small"}
+                onClick={() => setCameraMode(m.id)}
+                title={m.id === "fly" ? "WASD/arrows bewegen, Q/E omhoog/omlaag, muisdrag kijkt" : "Muisdrag draait, scroll zoomt"}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <PipelinePanel

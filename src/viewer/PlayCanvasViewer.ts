@@ -1,6 +1,7 @@
-// PlayCanvas engine init, gsplat loader (.ply/.splat), camera modes, stats
+// PlayCanvas engine init, gsplat loader (.ply/.splat), camera modes (orbit/fly), stats
 
 import * as pc from "playcanvas";
+import { FreeFlyController, type CameraModeName } from "./cameraControllers";
 
 export interface ViewerStats {
   splatCount: number;
@@ -19,6 +20,10 @@ export class PlayCanvasViewer {
   private orbitPitch = -0.3;
   private orbitDist = 5;
   private orbitTarget = new pc.Vec3(0, 0, 0);
+
+  private cameraMode: CameraModeName = "orbit";
+  private fly = new FreeFlyController();
+  private flySpeed = 3;
 
   constructor(canvas: HTMLCanvasElement) {
     this.app = new pc.Application(canvas, {
@@ -50,24 +55,36 @@ export class PlayCanvasViewer {
     this.app.scene.ambientLight = new pc.Color(0.3, 0.3, 0.35);
 
     this.initOrbitControls(canvas);
+    this.fly.attach(canvas);
 
     window.addEventListener("resize", () => this.app.resizeCanvas());
 
     // FPS tracking via frame counter + interval (performance.now() is onbetrouwbaar in WKWebView)
     let frameCount = 0;
-    this.app.on("update", () => {
+    this.app.on("update", (dt: number) => {
       frameCount++;
-      // Orbit camera
-      const cy = Math.cos(this.orbitYaw);
-      const sy = Math.sin(this.orbitYaw);
-      const cp = Math.cos(this.orbitPitch);
-      const sp = Math.sin(this.orbitPitch);
-      this.camera.setPosition(
-        this.orbitTarget.x + this.orbitDist * cp * sy,
-        this.orbitTarget.y + this.orbitDist * sp,
-        this.orbitTarget.z + this.orbitDist * cp * cy
-      );
-      this.camera.lookAt(this.orbitTarget);
+      if (this.cameraMode === "orbit") {
+        const cy = Math.cos(this.orbitYaw);
+        const sy = Math.sin(this.orbitYaw);
+        const cp = Math.cos(this.orbitPitch);
+        const sp = Math.sin(this.orbitPitch);
+        this.camera.setPosition(
+          this.orbitTarget.x + this.orbitDist * cp * sy,
+          this.orbitTarget.y + this.orbitDist * sp,
+          this.orbitTarget.z + this.orbitDist * cp * cy
+        );
+        this.camera.lookAt(this.orbitTarget);
+      } else {
+        // Free-fly: WASD bewegen + muis look
+        const delta = this.fly.moveDelta(dt, this.flySpeed);
+        this.camera.setPosition(
+          this.camera.getPosition().x + delta.x,
+          this.camera.getPosition().y + delta.y,
+          this.camera.getPosition().z + delta.z
+        );
+        const deg = 180 / Math.PI;
+        this.camera.setEulerAngles(this.fly.pitch * deg, this.fly.yaw * deg, 0);
+      }
     });
 
     // Stats elke 500ms rapporteren (onafhankelijk van pc event timing)
@@ -196,11 +213,37 @@ export class PlayCanvasViewer {
     }
   }
 
+  getCameraMode(): CameraModeName {
+    return this.cameraMode;
+  }
+
+  /** Wissel tussen orbit en free-fly; camera-positie/richting wordt meegenomen. */
+  setCameraMode(mode: CameraModeName) {
+    if (mode === this.cameraMode) return;
+    const fwd = this.camera.forward.clone();
+    const pos = this.camera.getPosition();
+
+    if (mode === "fly") {
+      this.fly.yaw = Math.atan2(-fwd.x, -fwd.z);
+      this.fly.pitch = Math.asin(Math.max(-1, Math.min(1, fwd.y)));
+    } else {
+      const dx = pos.x - this.orbitTarget.x;
+      const dy = pos.y - this.orbitTarget.y;
+      const dz = pos.z - this.orbitTarget.z;
+      this.orbitDist = Math.max(0.1, Math.sqrt(dx * dx + dy * dy + dz * dz));
+      this.orbitYaw = Math.atan2(dx, dz);
+      this.orbitPitch = Math.asin(Math.max(-1, Math.min(1, dy / this.orbitDist)));
+    }
+    this.cameraMode = mode;
+  }
+
   resetCamera() {
     this.orbitYaw = 0;
     this.orbitPitch = -0.3;
     this.orbitDist = 5;
     this.orbitTarget.set(0, 0, 0);
+    this.fly.yaw = 0;
+    this.fly.pitch = -0.3;
     this.autoCenter();
   }
 

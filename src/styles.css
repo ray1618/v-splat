@@ -158,6 +158,21 @@ body {
   cursor: pointer;
 }
 
+.camera-mode-toggle {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  gap: 6px;
+  z-index: 10;
+}
+
+.camera-mode-toggle .btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
 .stats-overlay {
   position: absolute;
   top: 12px;
