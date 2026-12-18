@@ -1,0 +1,157 @@
+//! Project CRUD & project.json persistentie.
+
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    pub source_video: Option<String>,
+    pub created_at: String,
+    pub preset: Preset,
+    pub phase_status: PhaseStatus,
+    pub orientation: Orientation,
+    pub dir: String,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Preset {
+    Snel,
+    Gebalanceerd,
+    Detail,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PhaseStatus {
+    pub frames: PhaseState,
+    pub colmap: PhaseState,
+    pub brush: PhaseState,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum PhaseState {
+    Todo,
+    Running,
+    Done,
+    Failed,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Orientation {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+}
+
+impl Default for Orientation {
+    fn default() -> Self {
+        Self { x: 0.0, y: 0.0, z: 0.0 }
+    }
+}
+
+pub struct ProjectStore {
+    pub root: PathBuf,
+}
+
+impl ProjectStore {
+    pub fn new(root: PathBuf) -> Self {
+        Self { root }
+    }
+
+    pub fn default_root() -> PathBuf {
+        let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+        Path::new(&home).join("Movies").join("Rayscape")
+    }
+
+    fn project_path(&self, id: &str) -> PathBuf {
+        self.root.join(id)
+    }
+
+    fn json_path(&self, id: &str) -> PathBuf {
+        self.project_path(id).join("project.json")
+    }
+
+    pub fn create(&self, name: &str, source_video: Option<String>, preset: Preset) -> anyhow::Result<Project> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let dir = self.project_path(&id);
+        std::fs::create_dir_all(dir.join("frames"))?;
+        std::fs::create_dir_all(dir.join("colmap"))?;
+        std::fs::create_dir_all(dir.join("exports"))?;
+
+        let project = Project {
+            id: id.clone(),
+            name: name.to_string(),
+            source_video,
+            created_at: chrono::Utc::now().to_rfc3339(),
+            preset,
+            phase_status: PhaseStatus {
+                frames: PhaseState::Todo,
+                colmap: PhaseState::Todo,
+                brush: PhaseState::Todo,
+            },
+            orientation: Orientation::default(),
+            dir: dir.display().to_string(),
+        };
+        self.save(&project)?;
+        Ok(project)
+    }
+
+    pub fn save(&self, project: &Project) -> anyhow::Result<()> {
+        let json = serde_json::to_string_pretty(project)?;
+        std::fs::write(self.json_path(&project.id), json)?;
+        Ok(())
+    }
+
+    pub fn load(&self, id: &str) -> anyhow::Result<Project> {
+        let data = std::fs::read_to_string(self.json_path(id))?;
+        Ok(serde_json::from_str(&data)?)
+    }
+
+    pub fn list(&self) -> anyhow::Result<Vec<Project>> {
+        let mut projects = Vec::new();
+        if !self.root.exists() {
+            return Ok(projects);
+        }
+        for entry in std::fs::read_dir(&self.root)? {
+            let entry = entry?;
+            let json = entry.path().join("project.json");
+            if json.exists() {
+                if let Ok(data) = std::fs::read_to_string(&json) {
+                    if let Ok(p) = serde_json::from_str::<Project>(&data) {
+                        projects.push(p);
+                    }
+                }
+            }
+        }
+        projects.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        Ok(projects)
+    }
+
+    pub fn delete(&self, id: &str) -> anyhow::Result<()> {
+        let dir = self.project_path(id);
+        if dir.exists() {
+            std::fs::remove_dir_all(dir)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn create_and_load() {
+        let tmp = std::env::temp_dir().join(format!("rayscape-test-{}", uuid::Uuid::new_v4()));
+        let store = ProjectStore::new(tmp.clone());
+        let p = store.create("Test", None, Preset::Gebalanceerd).unwrap();
+        let loaded = store.load(&p.id).unwrap();
+        assert_eq!(loaded.name, "Test");
+        assert_eq!(loaded.preset, Preset::Gebalanceerd);
+        store.delete(&p.id).unwrap();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+}

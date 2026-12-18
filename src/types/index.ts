@@ -1,0 +1,63 @@
+// Gedeelde types tussen frontend en backend (JSON via Tauri commands)
+
+export type Preset = "snel" | "gebalanceerd" | "detail";
+
+export type PhaseState = "todo" | "running" | "done" | "failed";
+
+export interface PhaseStatus {
+  frames: PhaseState;
+  colmap: PhaseState;
+  brush: PhaseState;
+}
+
+export interface Orientation {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  source_video: string | null;
+  created_at: string;
+  preset: Preset;
+  phase_status: PhaseStatus;
+  orientation: Orientation;
+  dir: string;
+}
+
+export interface ToolInfo {
+  name: string;
+  found: boolean;
+  path: string | null;
+  version: string | null;
+}
+
+export interface Settings {
+  projects_dir: string;
+  tool_overrides: Record<string, string>;
+}
+
+export interface PipelineLogEvent {
+  project_id: string;
+  phase: string;
+  line: string;
+}
+
+export interface CheckpointEvent {
+  project_id: string;
+  path: string;
+}
+
+export const PRESET_LABELS: Record<Preset, string> = {
+  snel: "Snel (~70 frames, 5k steps)",
+  gebalanceerd: "Gebalanceerd (~140 frames, 15k steps)",
+  detail: "Detail (~240 frames, 30k steps)",
+};
+
+export const PRESET_PARAMS: Record<Preset, { frames: number; maxWidth: number; steps: number; exportEvery: number }> = {
+  snel: { frames: 70, maxWidth: 1080, steps: 5000, exportEvery: 1000 },
+  gebalanceerd: { frames: 140, maxWidth: 1600, steps: 15000, exportEvery: 2500 },
+  detail: { frames: 240, maxWidth: 2160, steps: 30000, exportEvery: 5000 },
+};

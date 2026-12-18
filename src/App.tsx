@@ -1,0 +1,138 @@
+// Studio-layout: sidebar | 3D viewport | inspector
+
+import { useEffect, useRef, useState } from "preact/hooks";
+import { Sidebar } from "./components/Sidebar";
+import { PipelinePanel } from "./components/PipelinePanel";
+import { InspectorPanel } from "./components/InspectorPanel";
+import { SettingsModal } from "./components/SettingsModal";
+import { PlayCanvasViewer } from "./viewer/PlayCanvasViewer";
+import { api } from "./services/tauri";
+import type { Orientation, PhaseStatus, Preset, Project, Settings, ToolInfo } from "./types";
+
+const DEFAULT_BG = "#1a1a1f";
+
+export function App() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const viewerRef = useRef<PlayCanvasViewer | null>(null);
+
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [selected, setSelected] = useState<Project | null>(null);
+  const [tools, setTools] = useState<ToolInfo[]>([]);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [stats, setStats] = useState<{ splatCount: number; fps: number } | null>(null);
+  const [background, setBackground] = useState(DEFAULT_BG);
+  const [orientation, setOrientation] = useState<Orientation>({ x: 0, y: 0, z: 0 });
+
+  // Init viewer + load data
+  useEffect(() => {
+    if (canvasRef.current && !viewerRef.current) {
+      const viewer = new PlayCanvasViewer(canvasRef.current);
+      viewer.onStats(setStats);
+      viewerRef.current = viewer;
+    }
+    api.getToolStatus().then(setTools).catch(console.error);
+    api.listProjects().then(setProjects).catch(console.error);
+    api.getSettings().then(setSettings).catch(console.error);
+    return () => viewerRef.current?.destroy();
+  }, []);
+
+  // Apply background color
+  useEffect(() => {
+    const hex = background.replace("#", "");
+    const r = parseInt(hex.slice(0, 2), 16) / 255;
+    const g = parseInt(hex.slice(2, 4), 16) / 255;
+    const b = parseInt(hex.slice(4, 6), 16) / 255;
+    viewerRef.current?.setBackgroundColor(r, g, b);
+  }, [background]);
+
+  // Apply orientation
+  useEffect(() => {
+    viewerRef.current?.setOrientation(orientation.x, orientation.y, orientation.z);
+  }, [orientation]);
+
+  const handleSelect = (p: Project) => {
+    setSelected(p);
+    setOrientation(p.orientation);
+  };
+
+  const handleCreate = async (name: string, video: string | null, preset: Preset) => {
+    const p = await api.createProject(name, video, preset);
+    setProjects((prev) => [p, ...prev]);
+    setSelected(p);
+  };
+
+  const handleDelete = async (id: string) => {
+    await api.deleteProject(id);
+    setProjects((prev) => prev.filter((p) => p.id !== id));
+    if (selected?.id === id) setSelected(null);
+  };
+
+  const handleOpenSplat = async () => {
+    // TODO stap 4: Tauri file dialog
+    console.log("Open losse splat — TODO");
+  };
+
+  const handleRunPhase = async (phase: string) => {
+    if (!selected) return;
+    try {
+      await api.runPipelinePhase(selected.id, phase, new (await import("@tauri-apps/api/core")).Channel<string>());
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handlePresetChange = (preset: Preset) => {
+    if (!selected) return;
+    setSelected({ ...selected, preset });
+  };
+
+  return (
+    <div class="app">
+      <Sidebar
+        projects={projects}
+        selectedId={selected?.id ?? null}
+        onSelect={handleSelect}
+        onCreate={handleCreate}
+        onDelete={handleDelete}
+        onOpenSplat={handleOpenSplat}
+      />
+
+      <main class="main-area">
+        <div class="viewport-wrap">
+          <canvas ref={canvasRef} class="viewport" />
+          <button class="settings-btn" onClick={() => setShowSettings(true)} title="Instellingen">
+            ⚙
+          </button>
+        </div>
+
+        <PipelinePanel
+          projectId={selected?.id ?? null}
+          phaseStatus={selected ? (selected.phase_status as PhaseStatus) : null}
+          preset={selected?.preset ?? "gebalanceerd"}
+          onPresetChange={handlePresetChange}
+          onRunPhase={handleRunPhase}
+          onCancel={() => selected && api.cancelPipeline(selected.id)}
+        />
+      </main>
+
+      <InspectorPanel
+        orientation={orientation}
+        onOrientationChange={setOrientation}
+        stats={stats}
+        onExport={() => console.log("Export — TODO stap 4")}
+        onResetCamera={() => viewerRef.current?.resetCamera()}
+        background={background}
+        onBackgroundChange={setBackground}
+      />
+
+      <SettingsModal
+        open={showSettings}
+        tools={tools}
+        settings={settings}
+        onClose={() => setShowSettings(false)}
+        onSave={(s) => api.saveSettings(s)}
+      />
+    </div>
+  );
+}

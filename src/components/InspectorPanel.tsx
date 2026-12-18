@@ -1,0 +1,80 @@
+// Camera, oriëntatie-fix, stats, export
+
+import type { Orientation, ViewerStats } from "./types-local";
+
+interface Props {
+  orientation: Orientation;
+  onOrientationChange: (o: Orientation) => void;
+  stats: ViewerStats | null;
+  onExport: () => void;
+  onResetCamera: () => void;
+  background: string;
+  onBackgroundChange: (hex: string) => void;
+}
+
+export function InspectorPanel({
+  orientation,
+  onOrientationChange,
+  stats,
+  onExport,
+  onResetCamera,
+  background,
+  onBackgroundChange,
+}: Props) {
+  const slider = (axis: keyof Orientation) => (
+    <label class="slider-row">
+      <span>Rotatie {axis.toUpperCase()}</span>
+      <input
+        type="range"
+        min={-180}
+        max={180}
+        value={orientation[axis]}
+        onInput={(e) =>
+          onOrientationChange({ ...orientation, [axis]: Number((e.target as HTMLInputElement).value) })
+        }
+      />
+      <span class="slider-value">{orientation[axis]}°</span>
+    </label>
+  );
+
+  return (
+    <div class="inspector-panel">
+      <h3>Inspector</h3>
+
+      <section>
+        <h4>Oriëntatie</h4>
+        {slider("x")}
+        {slider("y")}
+        {slider("z")}
+      </section>
+
+      <section>
+        <h4>Weergave</h4>
+        <label class="color-row">
+          <span>Achtergrond</span>
+          <input
+            type="color"
+            value={background}
+            onInput={(e) => onBackgroundChange((e.target as HTMLInputElement).value)}
+          />
+        </label>
+        <button class="btn small" onClick={onResetCamera}>
+          Reset camera
+        </button>
+        {stats && (
+          <div class="stats">
+            <span>Splats: {stats.splatCount.toLocaleString("nl-NL")}</span>
+            <span>FPS: {stats.fps}</span>
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h4>Export</h4>
+        <button class="btn primary" onClick={onExport}>
+          Exporteer .ply
+        </button>
+      </section>
+    </div>
+  );
+}
