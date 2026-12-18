@@ -68,10 +68,24 @@ pub fn run_pipeline_phase(
     project_id: String,
     phase: String,
 ) -> Result<(), String> {
+    run_pipeline_phase_impl(&app, &state, project_id, phase)
+}
+
+/// Testbare impl (zonder Tauri State wrapper) — ook bruikbaar in tests met mock_app.
+pub fn run_pipeline_phase_impl<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    state: &AppState,
+    project_id: String,
+    phase: String,
+) -> Result<(), String> {
+    eprintln!("[v-splat] run_pipeline_phase start: project={} phase={}", project_id, phase);
     // Laad project
     let mut project = {
         let store = state.store.lock().unwrap();
-        store.load(&project_id).map_err(|e| e.to_string())?
+        store.load(&project_id).map_err(|e| {
+            eprintln!("[v-splat] project load faalde: {}", e);
+            e.to_string()
+        })?
     };
 
     // Maak job aan en registreer
@@ -84,7 +98,12 @@ pub fn run_pipeline_phase(
         *active = Some(job.clone());
     }
 
-    let result = run_phase(&app, &state, &mut project, &phase, &job);
+    let result = run_phase(app, state, &mut project, &phase, &job);
+    if let Err(e) = &result {
+        eprintln!("[v-splat] pipeline error phase={}: {}", phase, e);
+        // Ook als log-event → zichtbaar in het UI-logvenster
+        pipeline::emit_log(app, &project_id, &phase, &format!("❌ ERROR: {}", e));
+    }
 
     // Update phase status + persist
     let state_str = match &result {
@@ -118,9 +137,9 @@ pub fn run_pipeline_phase(
     result.map(|_| ()).map_err(|e| e.to_string())
 }
 
-fn run_phase(
-    app: &AppHandle,
-    state: &State<AppState>,
+fn run_phase<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    state: &AppState,
     project: &mut Project,
     phase: &str,
     job: &Arc<PipelineJob>,
@@ -234,4 +253,70 @@ pub fn get_settings(state: State<AppState>) -> Result<Settings, String> {
 #[tauri::command]
 pub fn save_settings(_state: State<AppState>, _settings: Settings) -> Result<(), String> {
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::projects::ProjectStore;
+
+    /// Integration test van de VOLLEDIGE command-body (incl. mock Tauri app):
+    /// genereert een testvideo, maakt een project aan en draait fase "frames".
+    /// Als dit slaagt, zit het "niets gebeurt"-probleem in de frontend/oude build — niet in de backend.
+    #[test]
+    fn pipeline_phase_frames_via_impl() {
+        let app = tauri::test::mock_app();
+        let handle = app.handle().clone();
+
+        let tmp = std::env::temp_dir().join(format!("v-splat-cmd-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&tmp).unwrap();
+
+        // 1. Testvideo genereren (2s, klein)
+        let video = tmp.join("test.mp4");
+        let ffmpeg = std::env::var("PATH").unwrap();
+        let status = std::process::Command::new("ffmpeg")
+            .args([
+                "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=10:duration=2",
+                "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast",
+            ])
+            .arg(&video)
+            .status()
+            .expect("ffmpeg moet draaien");
+        assert!(status.success());
+        let _ = ffmpeg;
+
+        // 2. AppState met tmp project root
+        let store = ProjectStore::new(tmp.join("projects"));
+        let state = AppState {
+            store: Mutex::new(store),
+            resolver: Mutex::new(BinaryResolver::new()),
+            active_job: Mutex::new(None),
+        };
+
+        // 3. Project aanmaken met video
+        let project = {
+            let store = state.store.lock().unwrap();
+            store
+                .create("test", Some(video.display().to_string()), Preset::Snel)
+                .unwrap()
+        };
+
+        // 4. Fase "frames" via de echte command-impl
+        let result = run_pipeline_phase_impl(&handle, &state, project.id.clone(), "frames".to_string());
+        if let Err(e) = &result {
+            eprintln!("TEST FAILED met error: {}", e);
+        }
+        assert!(result.is_ok(), "frames fase faalde: {:?}", result.err());
+
+        // 5. Check: frames dir bevat files, phase status = done in project.json
+        let frames_dir = std::path::Path::new(&project.dir).join("frames");
+        let n = std::fs::read_dir(&frames_dir).unwrap().count();
+        assert!(n > 0, "geen frames aangemaakt");
+        eprintln!("✓ {} frames aangemaakt via command-impl", n);
+
+        let reloaded = state.store.lock().unwrap().load(&project.id).unwrap();
+        assert_eq!(reloaded.phase_status.frames, PhaseState::Done);
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

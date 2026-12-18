@@ -28,6 +28,7 @@ export function App() {
   const [orientation, setOrientation] = useState<Orientation>({ x: 0, y: 0, z: 0 });
   const [viewerError, setViewerError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraModeName>("orbit");
   // Projecten die automatisch door de hele pipeline moeten (frames→colmap→brush)
   const autoChainRef = useRef<Set<string>>(new Set());
@@ -79,7 +80,11 @@ export function App() {
       // Auto-start fase "frames" als er een bronvideo is — logs verschijnen direct onderin
       if (video) {
         autoChainRef.current.add(p.id);
-        api.runPipelinePhase(p.id, "frames").catch((e) => console.error("auto-start frames faalde:", e));
+        setRunError(null);
+        api.runPipelinePhase(p.id, "frames").catch((e) => {
+          console.error("auto-start frames faalde:", e);
+          setRunError(String(e));
+        });
       }
     } catch (e) {
       setCreateError(String(e));
@@ -162,13 +167,21 @@ export function App() {
       setSelected((prev) => (prev ? update(prev) : prev));
       setProjects((prev) => prev.map(update));
 
+      if (e.state === "running") setRunError(null);
+      if (e.state === "failed") setRunError(e.detail ?? `fase ${e.phase} gefaald`);
+      if (e.state === "cancelled") setRunError(`fase ${e.phase} geannuleerd`);
+
       // Auto-chain: frames → colmap → brush (alleen voor auto-gestarte projecten)
       if (autoChainRef.current.has(e.project_id)) {
         if (e.state === "done") {
           const next: Record<string, string> = { frames: "colmap", colmap: "brush" };
           const nxt = next[e.phase];
           if (nxt) {
-            api.runPipelinePhase(e.project_id, nxt).catch((err) => console.error("auto-chain faalde:", err));
+            setRunError(null);
+            api.runPipelinePhase(e.project_id, nxt).catch((err) => {
+              console.error("auto-chain faalde:", err);
+              setRunError(String(err));
+            });
           }
           if (e.phase === "brush") {
             autoChainRef.current.delete(e.project_id);
@@ -192,10 +205,12 @@ export function App() {
 
   const handleRunPhase = async (phase: string) => {
     if (!selected) return;
+    setRunError(null);
     try {
       await api.runPipelinePhase(selected.id, phase);
     } catch (e) {
       console.error(e);
+      setRunError(String(e));
     }
   };
 
@@ -218,6 +233,11 @@ export function App() {
       />
 
       <main class="main-area">
+        {runError && (
+          <div class="run-error" onClick={() => setRunError(null)}>
+            ⚠ {runError} — klik om te sluiten
+          </div>
+        )}
         <div class="viewport-wrap">
           <canvas ref={canvasRef} class="viewport" />
           {stats && (

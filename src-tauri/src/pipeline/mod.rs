@@ -11,7 +11,7 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Runtime};
 
 use crate::binary_resolver::BinaryResolver;
 use crate::projects::{PhaseState, Project};
@@ -37,7 +37,7 @@ pub struct CheckpointEvent {
     pub path: String,
 }
 
-pub fn emit_log(app: &AppHandle, project_id: &str, phase: &str, line: &str) {
+pub fn emit_log<R: Runtime>(app: &AppHandle<R>, project_id: &str, phase: &str, line: &str) {
     let _ = app.emit(
         "pipeline-log",
         LogEvent {
@@ -48,7 +48,7 @@ pub fn emit_log(app: &AppHandle, project_id: &str, phase: &str, line: &str) {
     );
 }
 
-pub fn emit_phase(app: &AppHandle, project_id: &str, phase: &str, state: &str, detail: Option<String>) {
+pub fn emit_phase<R: Runtime>(app: &AppHandle<R>, project_id: &str, phase: &str, state: &str, detail: Option<String>) {
     let _ = app.emit(
         "pipeline-phase",
         PhaseEvent {
@@ -127,8 +127,8 @@ where
 }
 
 /// Spawn een extern proces en stream stdout+stderr naar pipeline-log events.
-pub fn run_streaming(
-    app: &AppHandle,
+pub fn run_streaming<R: Runtime>(
+    app: &AppHandle<R>,
     project_id: &str,
     phase: &str,
     cmd: &mut Command,
@@ -143,8 +143,8 @@ pub fn run_streaming(
 }
 
 /// Fase 1: video → scherpe frames in <project>/frames/.
-pub fn run_frames_phase(
-    app: &AppHandle,
+pub fn run_frames_phase<R: Runtime>(
+    app: &AppHandle<R>,
     resolver: &BinaryResolver,
     project: &Project,
     job: &Arc<PipelineJob>,
@@ -216,8 +216,8 @@ pub fn run_frames_phase(
 }
 
 /// Fase 2: COLMAP camera poses (met Tauri event-streaming).
-pub fn run_colmap_phase(
-    app: &AppHandle,
+pub fn run_colmap_phase<R: Runtime>(
+    app: &AppHandle<R>,
     resolver: &BinaryResolver,
     project: &Project,
     job: &Arc<PipelineJob>,
@@ -232,8 +232,8 @@ pub fn run_colmap_phase(
 }
 
 /// Fase 3: Brush training + live checkpoints (met Tauri events).
-pub fn run_brush_phase(
-    app: &AppHandle,
+pub fn run_brush_phase<R: Runtime>(
+    app: &AppHandle<R>,
     resolver: &BinaryResolver,
     project: &Project,
     job: &Arc<PipelineJob>,
