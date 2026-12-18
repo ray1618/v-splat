@@ -74,6 +74,10 @@ export function App() {
       const p = await api.createProject(name, video, preset);
       setProjects((prev) => [p, ...prev]);
       setSelected(p);
+      // Auto-start fase "frames" als er een bronvideo is — logs verschijnen direct onderin
+      if (video) {
+        api.runPipelinePhase(p.id, "frames").catch((e) => console.error("auto-start frames faalde:", e));
+      }
     } catch (e) {
       setCreateError(String(e));
     }
