@@ -31,6 +31,12 @@ pub struct PhaseEvent {
     pub detail: Option<String>,
 }
 
+#[derive(Clone, Serialize)]
+pub struct CheckpointEvent {
+    pub project_id: String,
+    pub path: String,
+}
+
 pub fn emit_log(app: &AppHandle, project_id: &str, phase: &str, line: &str) {
     let _ = app.emit(
         "pipeline-log",
@@ -223,6 +229,40 @@ pub fn run_colmap_phase(
     colmap::run_colmap(resolver, Path::new(&dir), params, move |line| {
         emit_log(&app, &project_id, "colmap", line);
     }, job)
+}
+
+/// Fase 3: Brush training + live checkpoints (met Tauri events).
+pub fn run_brush_phase(
+    app: &AppHandle,
+    resolver: &BinaryResolver,
+    project: &Project,
+    job: &Arc<PipelineJob>,
+) -> anyhow::Result<brush::BrushStats> {
+    let steps = project.preset.brush_steps();
+    let export_every = project.preset.brush_export_every();
+    let app_log = app.clone();
+    let pid_log = project.id.clone();
+    let app_cp = app.clone();
+    let pid_cp = project.id.clone();
+    let dir = project.dir.clone();
+
+    brush::run_brush(
+        resolver,
+        Path::new(&dir),
+        steps,
+        export_every,
+        move |line| emit_log(&app_log, &pid_log, "brush", line),
+        move |path| {
+            let _ = app_cp.emit(
+                "checkpoint",
+                CheckpointEvent {
+                    project_id: pid_cp.clone(),
+                    path: path.display().to_string(),
+                },
+            );
+        },
+        job,
+    )
 }
 
 /// Zet phase-status in project.

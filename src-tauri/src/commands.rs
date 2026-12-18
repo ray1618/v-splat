@@ -139,7 +139,24 @@ fn run_phase(
                 stats.images_registered, stats.cameras, stats.points3d
             ))
         }
-        "brush" => Err(anyhow::anyhow!("Brush fase nog niet geïmplementeerd (fase 3 van stap 3)")),
+        "brush" => {
+            if project.phase_status.colmap != PhaseState::Done {
+                return Err(anyhow::anyhow!(
+                    "fase 'colmap' is nog niet voltooid — draai die eerst"
+                ));
+            }
+            let stats = pipeline::run_brush_phase(app, &resolver, project, job)?;
+            Ok(format!(
+                "Brush klaar: {} steps, {} checkpoint-exports{}",
+                stats.steps,
+                stats.exports,
+                stats
+                    .final_ply
+                    .as_ref()
+                    .map(|p| format!(" → {}", p))
+                    .unwrap_or_default()
+            ))
+        }
         other => Err(anyhow::anyhow!("onbekende fase: {}", other)),
     }
 }

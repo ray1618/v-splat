@@ -43,6 +43,15 @@ impl Preset {
         }
     }
 
+    /// Export-frequentie (elke N steps) per preset voor Brush checkpoints.
+    pub fn brush_export_every(&self) -> u32 {
+        match self {
+            Preset::Snel => 1_000,
+            Preset::Gebalanceerd => 2_500,
+            Preset::Detail => 5_000,
+        }
+    }
+
     /// COLMAP matcher/mapper keuze per preset (fase 2).
     pub fn colmap_params(&self) -> ColmapParams {
         match self {
