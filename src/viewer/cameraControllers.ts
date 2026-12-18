@@ -26,6 +26,17 @@ export class FreeFlyController {
 
   attach(canvas: HTMLCanvasElement) {
     window.addEventListener("keydown", (e) => {
+      // Nooit onderscheppen in formuliervelden (anders werken w/a/s/d/q/e niet in inputs)
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
       const k = e.key.toLowerCase();
       if (FLY_KEYS.has(k)) {
         this.keys.add(k);

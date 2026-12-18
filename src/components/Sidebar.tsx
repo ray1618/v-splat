@@ -1,8 +1,11 @@
 // Projectenlijst, + Nieuw project, Open losse splat
 
 import { useState } from "preact/hooks";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { Project, Preset } from "../types";
 import { PRESET_LABELS } from "../types";
+
+const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mpg", "mpeg", "m2ts", "3gp"];
 
 interface Props {
   projects: Project[];
@@ -25,6 +28,14 @@ export function Sidebar({ projects, selectedId, onSelect, onCreate, onDelete, on
     setNewName("");
     setNewVideo(null);
     setShowNew(false);
+  };
+
+  const handlePickVideo = async () => {
+    const file = await openDialog({
+      multiple: false,
+      filters: [{ name: "Video", extensions: VIDEO_EXTENSIONS }],
+    });
+    if (typeof file === "string") setNewVideo(file);
   };
 
   return (
@@ -50,9 +61,20 @@ export function Sidebar({ projects, selectedId, onSelect, onCreate, onDelete, on
             value={newName}
             onInput={(e) => setNewName((e.target as HTMLInputElement).value)}
           />
+          <button type="button" class="btn" onClick={handlePickVideo}>
+            📁 {newVideo ? "Video wijzigen…" : "Kies video…"}
+          </button>
+          {newVideo && (
+            <div class="video-path" title={newVideo}>
+              🎬 {newVideo.split("/").pop()}
+              <button type="button" class="btn small danger" onClick={() => setNewVideo(null)}>
+                ✕
+              </button>
+            </div>
+          )}
           <input
             type="text"
-            placeholder="Pad naar video (optioneel)"
+            placeholder="…of plak pad naar video (optioneel)"
             value={newVideo ?? ""}
             onInput={(e) => setNewVideo((e.target as HTMLInputElement).value || null)}
           />
