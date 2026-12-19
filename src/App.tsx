@@ -121,6 +121,18 @@ export function App() {
   const handleSelect = (p: Project) => {
     setSelected(p);
     setOrientation(p.orientation);
+    // Laad de recentste export als die er al is; anders leeg preview
+    api
+      .latestExportPath(p.id)
+      .then((path) => {
+        if (selectedIdRef.current !== p.id) return; // intussen ander project geselecteerd
+        if (path && viewerRef.current) {
+          debugLog(`select ${p.id} → laad export ${path}`);
+          return viewerRef.current.loadSplat(api.assetUrl(path));
+        }
+        viewerRef.current?.clearSplat();
+      })
+      .catch((e) => debugLog(`select ${p.id} → export laden faalde: ${e}`));
   };
 
   const handleCreate = async (

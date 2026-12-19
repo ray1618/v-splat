@@ -200,6 +200,19 @@ export class PlayCanvasViewer {
     return this.splatCount();
   }
 
+  /** Verwijder het huidige splat uit de viewer (leeg preview). */
+  clearSplat() {
+    if (this.splatEntity) {
+      this.app.root.removeChild(this.splatEntity);
+      this.splatEntity.destroy();
+      this.splatEntity = null;
+    }
+    if (this.splatAsset) {
+      this.app.assets.remove(this.splatAsset);
+      this.splatAsset = null;
+    }
+  }
+
   /** Bereken het middelpunt van de splat en centreer de camera (alleen bij eerste load). */
   private autoCenter() {
     const res = this.splatAsset?.resource as unknown as
