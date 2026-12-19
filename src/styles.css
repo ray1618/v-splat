@@ -236,6 +236,18 @@ body {
   color: white;
 }
 
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.checkbox-row input {
+  accent-color: var(--accent);
+}
+
 .progress-overlay {
   position: absolute;
   bottom: 12px;

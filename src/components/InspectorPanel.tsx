@@ -11,6 +11,8 @@ interface Props {
   onResetCamera: () => void;
   onSaveCamera: () => void;
   hasSavedCamera: boolean;
+  invertY: boolean;
+  onInvertYChange: (v: boolean) => void;
   background: string;
   onBackgroundChange: (hex: string) => void;
 }
@@ -24,6 +26,8 @@ export function InspectorPanel({
   onResetCamera,
   onSaveCamera,
   hasSavedCamera,
+  invertY,
+  onInvertYChange,
   background,
   onBackgroundChange,
 }: Props) {
@@ -79,6 +83,16 @@ export function InspectorPanel({
         <button class="btn small" onClick={onResetCamera}>
           {hasSavedCamera ? "Terug naar startpositie" : "Reset camera"}
         </button>
+        <label class="checkbox-row">
+          <input
+            type="checkbox"
+            checked={invertY}
+            onChange={(e) =>
+              onInvertYChange((e.target as HTMLInputElement).checked)
+            }
+          />
+          <span>invert muis Y (omhoog = omlaag kijken)</span>
+        </label>
         {stats && (
           <div class="stats">
             <span>Splats: {stats.splatCount.toLocaleString("nl-NL")}</span>

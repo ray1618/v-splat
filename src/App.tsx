@@ -58,6 +58,7 @@ export function App() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraModeName>("orbit");
+  const [invertY, setInvertY] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   // Projecten die automatisch door de hele pipeline moeten (frames→colmap→brush)
   const autoChainRef = useRef<Set<string>>(new Set());
@@ -127,6 +128,11 @@ export function App() {
   useEffect(() => {
     viewerRef.current?.setCameraMode(cameraMode);
   }, [cameraMode]);
+
+  // Apply muis-invert (omhoog/omlaag)
+  useEffect(() => {
+    viewerRef.current?.setInvertY(invertY);
+  }, [invertY]);
 
   const handleSelect = (p: Project) => {
     setSelected(p);
@@ -527,6 +533,8 @@ export function App() {
         onResetCamera={handleResetCamera}
         onSaveCamera={handleSaveCamera}
         hasSavedCamera={selected?.camera != null}
+        invertY={invertY}
+        onInvertYChange={setInvertY}
         background={background}
         onBackgroundChange={setBackground}
       />

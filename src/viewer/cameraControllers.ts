@@ -8,8 +8,16 @@ export const CAMERA_MODES: { id: CameraModeName; label: string }[] = [
 ];
 
 const FLY_KEYS = new Set([
-  "w", "a", "s", "d", "q", "e",
-  "arrowup", "arrowdown", "arrowleft", "arrowright",
+  "w",
+  "a",
+  "s",
+  "d",
+  "q",
+  "e",
+  "arrowup",
+  "arrowdown",
+  "arrowleft",
+  "arrowright",
 ]);
 
 /**
@@ -19,6 +27,8 @@ const FLY_KEYS = new Set([
 export class FreeFlyController {
   yaw = 0;
   pitch = 0;
+  /** true = muis omhoog = pitch omlaag (inverted look). */
+  invertY = false;
   private keys = new Set<string>();
   private dragging = false;
   private lastX = 0;
@@ -43,7 +53,9 @@ export class FreeFlyController {
         e.preventDefault();
       }
     });
-    window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener("keyup", (e) =>
+      this.keys.delete(e.key.toLowerCase()),
+    );
     window.addEventListener("blur", () => this.keys.clear());
 
     canvas.addEventListener("mousedown", (e) => {
@@ -59,7 +71,8 @@ export class FreeFlyController {
       this.lastX = e.clientX;
       this.lastY = e.clientY;
       this.yaw -= dx * 0.005;
-      this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + dy * 0.005));
+      const iy = this.invertY ? -1 : 1;
+      this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + iy * dy * 0.005));
     });
   }
 

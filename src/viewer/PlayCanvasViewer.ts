@@ -32,6 +32,8 @@ export class PlayCanvasViewer {
   private cameraMode: CameraModeName = "orbit";
   private fly = new FreeFlyController();
   private flySpeed = 3;
+  /** true = muis omhoog/omlaag geïnverteerd (geldt voor orbit én fly). */
+  private invertY = false;
   /** true zodra een opgeslagen camera-positie is toegepast (dan niet auto-centeren). */
   private cameraApplied = false;
   /** Lopende "terug naar startpositie"-animatie (null = geen animatie). */
@@ -156,9 +158,10 @@ export class PlayCanvasViewer {
       lastX = e.clientX;
       lastY = e.clientY;
       this.orbitYaw -= dx * 0.005;
+      const iy = this.invertY ? -1 : 1;
       this.orbitPitch = Math.max(
         -1.5,
-        Math.min(1.5, this.orbitPitch + dy * 0.005),
+        Math.min(1.5, this.orbitPitch + iy * dy * 0.005),
       );
     });
     canvas.addEventListener(
@@ -280,6 +283,12 @@ export class PlayCanvasViewer {
 
   getCameraMode(): CameraModeName {
     return this.cameraMode;
+  }
+
+  /** Inverteer muis-omhoog/omlaag (voor zowel orbit als free-fly). */
+  setInvertY(v: boolean) {
+    this.invertY = v;
+    this.fly.invertY = v;
   }
 
   /** Wissel tussen orbit en free-fly; camera-positie/richting wordt meegenomen. */
