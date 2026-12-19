@@ -38,6 +38,8 @@ pub fn run() {
             commands::load_splat_file,
             commands::export_splat,
             commands::latest_export_path,
+            commands::debug_log,
+            commands::autotest_video,
             commands::get_settings,
             commands::save_settings,
         ])

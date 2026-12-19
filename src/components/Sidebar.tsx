@@ -5,20 +5,44 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { Project, Preset } from "../types";
 import { PRESET_LABELS } from "../types";
 
-const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mpg", "mpeg", "m2ts", "3gp"];
+const VIDEO_EXTENSIONS = [
+  "mp4",
+  "mov",
+  "m4v",
+  "mkv",
+  "avi",
+  "webm",
+  "mpg",
+  "mpeg",
+  "m2ts",
+  "3gp",
+];
 
 interface Props {
   projects: Project[];
   selectedId: string | null;
   onSelect: (project: Project) => void;
-  onCreate: (name: string, video: string | null, preset: Preset) => Promise<void>;
+  onCreate: (
+    name: string,
+    video: string | null,
+    preset: Preset,
+  ) => Promise<void>;
   onDelete: (id: string) => void;
   onOpenSplat: () => void;
   createError: string | null;
   onClearError: () => void;
 }
 
-export function Sidebar({ projects, selectedId, onSelect, onCreate, onDelete, onOpenSplat, createError, onClearError }: Props) {
+export function Sidebar({
+  projects,
+  selectedId,
+  onSelect,
+  onCreate,
+  onDelete,
+  onOpenSplat,
+  createError,
+  onClearError,
+}: Props) {
   const [showNew, setShowNew] = useState(false);
   const [newName, setNewName] = useState("");
   const [newVideo, setNewVideo] = useState<string | null>(null);
@@ -50,6 +74,9 @@ export function Sidebar({ projects, selectedId, onSelect, onCreate, onDelete, on
     <aside class="sidebar">
       <div class="sidebar-header">
         <h2>V-Splat</h2>
+        <span class="build-stamp" title="Build tijd van de geladen JS">
+          build {__BUILD_TIME__.slice(11, 19)}
+        </span>
       </div>
 
       <div class="sidebar-actions">
@@ -82,7 +109,11 @@ export function Sidebar({ projects, selectedId, onSelect, onCreate, onDelete, on
           {newVideo && (
             <div class="video-path" title={newVideo}>
               🎬 {newVideo.split("/").pop()}
-              <button type="button" class="btn small danger" onClick={() => setNewVideo(null)}>
+              <button
+                type="button"
+                class="btn small danger"
+                onClick={() => setNewVideo(null)}
+              >
                 ✕
               </button>
             </div>
@@ -91,17 +122,25 @@ export function Sidebar({ projects, selectedId, onSelect, onCreate, onDelete, on
             type="text"
             placeholder="…of plak pad naar video (optioneel)"
             value={newVideo ?? ""}
-            onInput={(e) => setNewVideo((e.target as HTMLInputElement).value || null)}
+            onInput={(e) =>
+              setNewVideo((e.target as HTMLInputElement).value || null)
+            }
           />
           <select
             value={newPreset}
-            onChange={(e) => setNewPreset((e.target as HTMLSelectElement).value as Preset)}
+            onChange={(e) =>
+              setNewPreset((e.target as HTMLSelectElement).value as Preset)
+            }
           >
             {Object.entries(PRESET_LABELS).map(([key, label]) => (
               <option value={key}>{label}</option>
             ))}
           </select>
-          <button class="btn primary" onClick={handleCreate} disabled={!newName.trim() || creating}>
+          <button
+            class="btn primary"
+            onClick={handleCreate}
+            disabled={!newName.trim() || creating}
+          >
             {creating ? "Aanmaken…" : "Aanmaken"}
           </button>
         </div>

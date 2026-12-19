@@ -255,6 +255,18 @@ pub fn save_settings(_state: State<AppState>, _settings: Settings) -> Result<(),
     Ok(())
 }
 
+/// Frontend → terminal logging (debug: zien wat de UI ontvangt).
+#[tauri::command]
+pub fn debug_log(message: String) {
+    eprintln!("[v-splat][ui] {}", message);
+}
+
+/// Autotest: video-pad uit env var V_SPLAT_AUTOTEST (leeg = uit).
+#[tauri::command]
+pub fn autotest_video() -> Option<String> {
+    std::env::var("V_SPLAT_AUTOTEST").ok().filter(|s| !s.is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

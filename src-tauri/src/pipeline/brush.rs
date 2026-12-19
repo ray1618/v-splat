@@ -108,6 +108,12 @@ where
     (stop, handle, seen)
 }
 
+/// `~/Library/Caches/com.vsplat.app/brush`
+fn brush_cache_dir() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")?;
+    Some(PathBuf::from(home).join("Library/Caches/com.vsplat.app/brush"))
+}
+
 /// Draai Brush headless op een COLMAP dataset.
 #[allow(clippy::too_many_arguments)]
 pub fn run_brush<L, C>(
@@ -146,13 +152,18 @@ where
         exports_dir.display()
     ));
 
+    // Brush (burn/cubecl) schrijft een autotune-cache naar `<cwd>/target/autotune`;
+    // gedeelde cache-dir houdt projectmappen schoon en hergebruikt de tuning.
+    let work_dir = brush_cache_dir().unwrap_or_else(|| project_dir.to_path_buf());
+    let _ = std::fs::create_dir_all(&work_dir);
+
     let mut cmd = Command::new(&brush);
     cmd.arg(&colmap_dir)
         .arg("--total-steps").arg(total_steps.to_string())
         .arg("--export-every").arg(export_every.to_string())
         .arg("--export-path").arg(&exports_dir)
         .arg("--export-name").arg("export_{iter}.ply")
-        .current_dir(project_dir); // brush log/rommel in project dir
+        .current_dir(&work_dir);
 
     // Checkpoint watcher
     let (stop, watcher, _seen) = spawn_checkpoint_watcher(exports_dir.clone(), on_checkpoint);

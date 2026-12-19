@@ -49,7 +49,7 @@ pub fn emit_log<R: Runtime>(app: &AppHandle<R>, project_id: &str, phase: &str, l
 }
 
 pub fn emit_phase<R: Runtime>(app: &AppHandle<R>, project_id: &str, phase: &str, state: &str, detail: Option<String>) {
-    let _ = app.emit(
+    let res = app.emit(
         "pipeline-phase",
         PhaseEvent {
             project_id: project_id.to_string(),
@@ -58,6 +58,7 @@ pub fn emit_phase<R: Runtime>(app: &AppHandle<R>, project_id: &str, phase: &str,
             detail,
         },
     );
+    eprintln!("[v-splat] emit pipeline-phase {}={} project={} → {:?}", phase, state, project_id, res);
 }
 
 /// Gedeelde state van een lopende pipeline-job (annulering + kindproces).

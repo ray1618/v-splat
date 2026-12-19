@@ -7,6 +7,9 @@ const port = 1420;
 
 export default defineConfig({
   plugins: [preact()],
+  define: {
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   clearScreen: false,
   server: {
     host,

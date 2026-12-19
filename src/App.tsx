@@ -1,16 +1,34 @@
 // Studio-layout: sidebar | 3D viewport | inspector
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import {
+  open as openDialog,
+  save as saveDialog,
+} from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Sidebar } from "./components/Sidebar";
 import { PipelinePanel } from "./components/PipelinePanel";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { SettingsModal } from "./components/SettingsModal";
+import { ProgressOverlay, type Progress } from "./components/ProgressOverlay";
 import { PlayCanvasViewer } from "./viewer/PlayCanvasViewer";
 import { CAMERA_MODES, type CameraModeName } from "./viewer/cameraControllers";
-import { api, onPipelinePhase, onCheckpoint } from "./services/tauri";
-import type { Orientation, PhaseStatus, Preset, Project, Settings, ToolInfo } from "./types";
+import {
+  api,
+  onPipelinePhase,
+  onCheckpoint,
+  onPipelineLog,
+  debugLog,
+  subscribe,
+} from "./services/tauri";
+import type {
+  Orientation,
+  PhaseStatus,
+  Preset,
+  Project,
+  Settings,
+  ToolInfo,
+} from "./types";
 
 const DEFAULT_BG = "#1a1a1f";
 
@@ -23,15 +41,25 @@ export function App() {
   const [tools, setTools] = useState<ToolInfo[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [showSettings, setShowSettings] = useState(false);
-  const [stats, setStats] = useState<{ splatCount: number; fps: number } | null>(null);
+  const [stats, setStats] = useState<{
+    splatCount: number;
+    fps: number;
+  } | null>(null);
   const [background, setBackground] = useState(DEFAULT_BG);
-  const [orientation, setOrientation] = useState<Orientation>({ x: 0, y: 0, z: 0 });
+  const [orientation, setOrientation] = useState<Orientation>({
+    x: 0,
+    y: 0,
+    z: 0,
+  });
   const [viewerError, setViewerError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraModeName>("orbit");
   // Projecten die automatisch door de hele pipeline moeten (frames→colmap→brush)
   const autoChainRef = useRef<Set<string>>(new Set());
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selected?.id ?? null;
 
   // Init viewer + load data
   useEffect(() => {
@@ -44,7 +72,27 @@ export function App() {
     api.getToolStatus().then(setTools).catch(console.error);
     api.listProjects().then(setProjects).catch(console.error);
     api.getSettings().then(setSettings).catch(console.error);
-    return () => viewerRef.current?.destroy();
+
+    debugLog(`UI gestart — build ${__BUILD_TIME__}`);
+    const onErr = (e: ErrorEvent) => debugLog(`window.error: ${e.message}`);
+    const onRej = (e: PromiseRejectionEvent) =>
+      debugLog(`unhandledrejection: ${e.reason}`);
+    window.addEventListener("error", onErr);
+    window.addEventListener("unhandledrejection", onRej);
+
+    // Autotest: V_SPLAT_AUTOTEST=<video> → maak project aan en draai de pipeline
+    api.autotestVideo().then((video) => {
+      if (video) {
+        debugLog(`AUTOTEST start met ${video}`);
+        handleCreateRef.current?.(`autotest-${Date.now()}`, video, "snel");
+      }
+    });
+
+    return () => {
+      window.removeEventListener("error", onErr);
+      window.removeEventListener("unhandledrejection", onRej);
+      viewerRef.current?.destroy();
+    };
   }, []);
 
   // Apply background color
@@ -58,7 +106,11 @@ export function App() {
 
   // Apply orientation
   useEffect(() => {
-    viewerRef.current?.setOrientation(orientation.x, orientation.y, orientation.z);
+    viewerRef.current?.setOrientation(
+      orientation.x,
+      orientation.y,
+      orientation.z,
+    );
   }, [orientation]);
 
   // Apply camera mode
@@ -71,25 +123,35 @@ export function App() {
     setOrientation(p.orientation);
   };
 
-  const handleCreate = async (name: string, video: string | null, preset: Preset) => {
+  const handleCreate = async (
+    name: string,
+    video: string | null,
+    preset: Preset,
+  ) => {
     setCreateError(null);
+    debugLog(`handleCreate name=${name} video=${video} preset=${preset}`);
     try {
       const p = await api.createProject(name, video, preset);
+      debugLog(`project aangemaakt id=${p.id}`);
       setProjects((prev) => [p, ...prev]);
       setSelected(p);
       // Auto-start fase "frames" als er een bronvideo is — logs verschijnen direct onderin
       if (video) {
         autoChainRef.current.add(p.id);
         setRunError(null);
+        debugLog(`auto-start frames voor ${p.id}`);
         api.runPipelinePhase(p.id, "frames").catch((e) => {
-          console.error("auto-start frames faalde:", e);
+          debugLog(`auto-start frames faalde: ${e}`);
           setRunError(String(e));
         });
       }
     } catch (e) {
+      debugLog(`createProject faalde: ${e}`);
       setCreateError(String(e));
     }
   };
+  const handleCreateRef = useRef(handleCreate);
+  handleCreateRef.current = handleCreate;
 
   const handleDelete = async (id: string) => {
     await api.deleteProject(id);
@@ -98,24 +160,54 @@ export function App() {
   };
 
   // Live checkpoint reload (fase 3 brush stuurt "checkpoint" events)
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    onCheckpoint(async (e) => {
-      if (selected?.id !== e.project_id) return;
-      try {
-        const url = api.assetUrl(e.path);
-        await viewerRef.current?.loadSplat(url);
-      } catch (err) {
-        console.error("checkpoint load faalde:", err);
-      }
-    }).then((u) => (unlisten = u));
-    return () => unlisten?.();
-  }, [selected?.id]);
+  useEffect(
+    () =>
+      subscribe(
+        onCheckpoint(async (e) => {
+          const step = Number(/export_(\d+)\.ply$/.exec(e.path)?.[1]);
+          if (!Number.isNaN(step)) {
+            setProgress((prev) =>
+              prev && prev.projectId === e.project_id
+                ? { ...prev, step }
+                : prev,
+            );
+          }
+          debugLog(
+            `EVENT checkpoint ${e.path} (selected=${selectedIdRef.current === e.project_id})`,
+          );
+          if (selectedIdRef.current !== e.project_id) return;
+          try {
+            await viewerRef.current?.loadSplat(api.assetUrl(e.path));
+            debugLog(`checkpoint geladen in viewer`);
+          } catch (err) {
+            debugLog(`checkpoint load faalde: ${err}`);
+          }
+        }),
+      ),
+    [],
+  );
+
+  // Laatste logregel per project voor de voortgangsoverlay
+  useEffect(
+    () =>
+      subscribe(
+        onPipelineLog((e) =>
+          setProgress((prev) =>
+            prev && prev.projectId === e.project_id
+              ? { ...prev, line: e.line }
+              : prev,
+          ),
+        ),
+      ),
+    [],
+  );
 
   const handleOpenSplat = async () => {
     const file = await openDialog({
       multiple: false,
-      filters: [{ name: "Gaussian Splat", extensions: ["ply", "splat", "spz", "sog"] }],
+      filters: [
+        { name: "Gaussian Splat", extensions: ["ply", "splat", "spz", "sog"] },
+      ],
     });
     if (typeof file === "string" && viewerRef.current) {
       setViewerError(null);
@@ -156,51 +248,92 @@ export function App() {
 
   // Luister naar phase events om status live te updaten
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
     const mapState = (s: string): "todo" | "running" | "done" | "failed" =>
-      s === "done" ? "done" : s === "failed" ? "failed" : s === "running" ? "running" : "todo";
-    onPipelinePhase((e) => {
-      const update = (p: Project) =>
-        p.id === e.project_id
-          ? { ...p, phase_status: { ...p.phase_status, [e.phase]: mapState(e.state) } as Project["phase_status"] }
-          : p;
-      setSelected((prev) => (prev ? update(prev) : prev));
-      setProjects((prev) => prev.map(update));
+      s === "done"
+        ? "done"
+        : s === "failed"
+          ? "failed"
+          : s === "running"
+            ? "running"
+            : "todo";
+    return subscribe(
+      onPipelinePhase((e) => {
+        debugLog(
+          `EVENT pipeline-phase ${e.phase}=${e.state} project=${e.project_id} chain=${autoChainRef.current.has(e.project_id)} detail=${e.detail ?? ""}`,
+        );
+        const update = (p: Project) =>
+          p.id === e.project_id
+            ? {
+                ...p,
+                phase_status: {
+                  ...p.phase_status,
+                  [e.phase]: mapState(e.state),
+                } as Project["phase_status"],
+              }
+            : p;
+        setSelected((prev) => (prev ? update(prev) : prev));
+        setProjects((prev) => prev.map(update));
 
-      if (e.state === "running") setRunError(null);
-      if (e.state === "failed") setRunError(e.detail ?? `fase ${e.phase} gefaald`);
-      if (e.state === "cancelled") setRunError(`fase ${e.phase} geannuleerd`);
+        const chained = autoChainRef.current.has(e.project_id);
+        if (e.state === "running") {
+          setProgress({
+            projectId: e.project_id,
+            phase: e.phase,
+            line: "",
+            step: null,
+          });
+        } else if (e.state === "done" && chained && e.phase !== "brush") {
+          setProgress((prev) =>
+            prev ? { ...prev, line: e.detail ?? "" } : prev,
+          );
+        } else {
+          setProgress((prev) =>
+            prev?.projectId === e.project_id ? null : prev,
+          );
+        }
 
-      // Auto-chain: frames → colmap → brush (alleen voor auto-gestarte projecten)
-      if (autoChainRef.current.has(e.project_id)) {
-        if (e.state === "done") {
-          const next: Record<string, string> = { frames: "colmap", colmap: "brush" };
-          const nxt = next[e.phase];
-          if (nxt) {
-            setRunError(null);
-            api.runPipelinePhase(e.project_id, nxt).catch((err) => {
-              console.error("auto-chain faalde:", err);
-              setRunError(String(err));
-            });
+        if (e.state === "running") setRunError(null);
+        if (e.state === "failed")
+          setRunError(e.detail ?? `fase ${e.phase} gefaald`);
+        if (e.state === "cancelled") setRunError(`fase ${e.phase} geannuleerd`);
+
+        // Auto-chain: frames → colmap → brush (alleen voor auto-gestarte projecten)
+        if (autoChainRef.current.has(e.project_id)) {
+          if (e.state === "done") {
+            const next: Record<string, string> = {
+              frames: "colmap",
+              colmap: "brush",
+            };
+            const nxt = next[e.phase];
+            if (nxt) {
+              setRunError(null);
+              debugLog(`auto-chain → ${nxt}`);
+              api.runPipelinePhase(e.project_id, nxt).catch((err) => {
+                debugLog(`auto-chain ${nxt} faalde: ${err}`);
+                setRunError(String(err));
+              });
+            }
+            if (e.phase === "brush") {
+              autoChainRef.current.delete(e.project_id);
+              // Laad final.ply in de viewer (bovenop de live checkpoints)
+              api
+                .latestExportPath(e.project_id)
+                .then((p) => {
+                  debugLog(`final export: ${p}`);
+                  if (p && viewerRef.current) {
+                    return viewerRef.current.loadSplat(api.assetUrl(p));
+                  }
+                })
+                .then(() => debugLog("final splat geladen in viewer"))
+                .catch((err) => debugLog(`final.ply laden faalde: ${err}`));
+            }
           }
-          if (e.phase === "brush") {
+          if (e.state === "failed" || e.state === "cancelled") {
             autoChainRef.current.delete(e.project_id);
-            // Laad final.ply in de viewer (bovenop de live checkpoints)
-            api.latestExportPath(e.project_id)
-              .then((p) => {
-                if (p && viewerRef.current) {
-                  return viewerRef.current.loadSplat(api.assetUrl(p));
-                }
-              })
-              .catch((err) => console.error("final.ply laden faalde:", err));
           }
         }
-        if (e.state === "failed" || e.state === "cancelled") {
-          autoChainRef.current.delete(e.project_id);
-        }
-      }
-    }).then((u) => (unlisten = u));
-    return () => unlisten?.();
+      }),
+    );
   }, []);
 
   const handleRunPhase = async (phase: string) => {
@@ -242,15 +375,23 @@ export function App() {
           <canvas ref={canvasRef} class="viewport" />
           {stats && (
             <div class="stats-overlay">
-              {stats.splatCount.toLocaleString("nl-NL")} splats · {stats.fps} FPS
+              {stats.splatCount.toLocaleString("nl-NL")} splats · {stats.fps}{" "}
+              FPS
             </div>
+          )}
+          {progress && progress.projectId === selected?.id && (
+            <ProgressOverlay progress={progress} preset={selected.preset} />
           )}
           {viewerError && (
             <div class="viewer-error" onClick={() => setViewerError(null)}>
               ⚠ {viewerError} — klik om te sluiten
             </div>
           )}
-          <button class="settings-btn" onClick={() => setShowSettings(true)} title="Instellingen">
+          <button
+            class="settings-btn"
+            onClick={() => setShowSettings(true)}
+            title="Instellingen"
+          >
             ⚙
           </button>
           <div class="camera-mode-toggle">
@@ -259,7 +400,11 @@ export function App() {
                 key={m.id}
                 class={cameraMode === m.id ? "btn small active" : "btn small"}
                 onClick={() => setCameraMode(m.id)}
-                title={m.id === "fly" ? "WASD/arrows bewegen, Q/E omhoog/omlaag, muisdrag kijkt" : "Muisdrag draait, scroll zoomt"}
+                title={
+                  m.id === "fly"
+                    ? "WASD/arrows bewegen, Q/E omhoog/omlaag, muisdrag kijkt"
+                    : "Muisdrag draait, scroll zoomt"
+                }
               >
                 {m.label}
               </button>

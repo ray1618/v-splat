@@ -2,7 +2,14 @@
 
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
-import type { Project, Preset, Settings, ToolInfo, PipelineLogEvent, CheckpointEvent } from "../types";
+import type {
+  Project,
+  Preset,
+  Settings,
+  ToolInfo,
+  PipelineLogEvent,
+  CheckpointEvent,
+} from "../types";
 
 export const api = {
   getToolStatus: () => invoke<ToolInfo[]>("get_tool_status"),
@@ -13,15 +20,39 @@ export const api = {
   openProject: (id: string) => invoke<Project>("open_project", { id }),
   runPipelinePhase: (projectId: string, phase: string) =>
     invoke<void>("run_pipeline_phase", { projectId, phase }),
-  cancelPipeline: (projectId: string) => invoke<void>("cancel_pipeline", { projectId }),
+  cancelPipeline: (projectId: string) =>
+    invoke<void>("cancel_pipeline", { projectId }),
   loadSplatFile: (path: string) => invoke<string>("load_splat_file", { path }),
-  exportSplat: (projectId: string, dest: string) => invoke<string>("export_splat", { projectId, dest }),
-  latestExportPath: (projectId: string) => invoke<string | null>("latest_export_path", { projectId }),
+  exportSplat: (projectId: string, dest: string) =>
+    invoke<string>("export_splat", { projectId, dest }),
+  latestExportPath: (projectId: string) =>
+    invoke<string | null>("latest_export_path", { projectId }),
   /** Asset-protocol URL voor een lokaal bestand (voor de PlayCanvas viewer). */
   assetUrl: (path: string) => convertFileSrc(path),
   getSettings: () => invoke<Settings>("get_settings"),
-  saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+  saveSettings: (settings: Settings) =>
+    invoke<void>("save_settings", { settings }),
+  autotestVideo: () => invoke<string | null>("autotest_video"),
 };
+
+/** Stuur een debugregel naar de terminal (fire-and-forget). */
+export function debugLog(message: string) {
+  invoke("debug_log", { message }).catch(() => {});
+}
+
+async function listenLogged<T>(
+  name: string,
+  handler: (payload: T) => void,
+): Promise<UnlistenFn> {
+  try {
+    const un = await listen<T>(name, (e) => handler(e.payload));
+    debugLog(`listen("${name}") OK`);
+    return un;
+  } catch (err) {
+    debugLog(`listen("${name}") FAILED: ${err}`);
+    throw err;
+  }
+}
 
 export interface PhaseEvent {
   project_id: string;
@@ -30,20 +61,36 @@ export interface PhaseEvent {
   detail: string | null;
 }
 
+/** Koppel een async listen() aan een useEffect-cleanup zonder lek als cleanup eerder komt dan de listen. */
+export function subscribe(listening: Promise<UnlistenFn>): () => void {
+  let active = true;
+  let unlisten: UnlistenFn | undefined;
+  listening
+    .then((u) => {
+      if (active) unlisten = u;
+      else u();
+    })
+    .catch(() => {});
+  return () => {
+    active = false;
+    unlisten?.();
+  };
+}
+
 export async function onPipelineLog(
-  handler: (event: PipelineLogEvent) => void
+  handler: (event: PipelineLogEvent) => void,
 ): Promise<UnlistenFn> {
-  return listen<PipelineLogEvent>("pipeline-log", (e) => handler(e.payload));
+  return listenLogged<PipelineLogEvent>("pipeline-log", handler);
 }
 
 export async function onPipelinePhase(
-  handler: (event: PhaseEvent) => void
+  handler: (event: PhaseEvent) => void,
 ): Promise<UnlistenFn> {
-  return listen<PhaseEvent>("pipeline-phase", (e) => handler(e.payload));
+  return listenLogged<PhaseEvent>("pipeline-phase", handler);
 }
 
 export async function onCheckpoint(
-  handler: (event: CheckpointEvent) => void
+  handler: (event: CheckpointEvent) => void,
 ): Promise<UnlistenFn> {
-  return listen<CheckpointEvent>("checkpoint", (e) => handler(e.payload));
+  return listenLogged<CheckpointEvent>("checkpoint", handler);
 }

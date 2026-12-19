@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { PhaseStatus, Preset } from "../types";
 import { PRESET_LABELS } from "../types";
-import { onPipelineLog } from "../services/tauri";
+import { onPipelineLog, subscribe } from "../services/tauri";
 
 interface Props {
   projectId: string | null;
@@ -27,19 +27,26 @@ const STATE_BADGE: Record<string, string> = {
   failed: "❌ Mislukt",
 };
 
-export function PipelinePanel({ projectId, phaseStatus, preset, onPresetChange, onRunPhase, onCancel }: Props) {
+export function PipelinePanel({
+  projectId,
+  phaseStatus,
+  preset,
+  onPresetChange,
+  onRunPhase,
+  onCancel,
+}: Props) {
   const [logs, setLogs] = useState<string[]>([]);
   const logRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!projectId) return;
-    let unlisten: (() => void) | undefined;
-    onPipelineLog((e) => {
-      if (e.project_id === projectId) {
-        setLogs((prev) => [...prev, `[${e.phase}] ${e.line}`]);
-      }
-    }).then((u) => (unlisten = u));
-    return () => unlisten?.();
+    return subscribe(
+      onPipelineLog((e) => {
+        if (e.project_id === projectId) {
+          setLogs((prev) => [...prev, `[${e.phase}] ${e.line}`]);
+        }
+      }),
+    );
   }, [projectId]);
 
   useEffect(() => {
@@ -59,7 +66,12 @@ export function PipelinePanel({ projectId, phaseStatus, preset, onPresetChange, 
       <div class="pipeline-header">
         <label>
           Preset:
-          <select value={preset} onChange={(e) => onPresetChange((e.target as HTMLSelectElement).value as Preset)}>
+          <select
+            value={preset}
+            onChange={(e) =>
+              onPresetChange((e.target as HTMLSelectElement).value as Preset)
+            }
+          >
             {Object.entries(PRESET_LABELS).map(([key, label]) => (
               <option value={key}>{label}</option>
             ))}
@@ -93,7 +105,11 @@ export function PipelinePanel({ projectId, phaseStatus, preset, onPresetChange, 
         {logs.length === 0 ? (
           <p class="log-empty">Log output verschijnt hier…</p>
         ) : (
-          logs.map((l, i) => <div class="log-line" key={i}>{l}</div>)
+          logs.map((l, i) => (
+            <div class="log-line" key={i}>
+              {l}
+            </div>
+          ))
         )}
       </div>
     </div>
