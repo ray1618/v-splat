@@ -15,6 +15,9 @@ pub struct Project {
     /// Opgeslagen camera-startpositie (modus + positie + target). Oude project.json's missen dit veld.
     #[serde(default)]
     pub camera: Option<CameraState>,
+    /// Timing per fase van de laatste run. Ontbreekt in oude project.json's.
+    #[serde(default)]
+    pub phase_timing: PhaseTimingMap,
     pub dir: String,
 }
 
@@ -99,6 +102,26 @@ pub struct PhaseStatus {
     pub brush: PhaseState,
 }
 
+/// Timing van de laatste run van een fase.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PhaseTiming {
+    pub started_at: String,
+    /// None zolang de fase loopt; Some(ms) zodra hij klaar/gefaild is.
+    #[serde(default)]
+    pub duration_ms: Option<u64>,
+}
+
+/// Timing per fase (fehlt in oude project.json's → default).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct PhaseTimingMap {
+    #[serde(default)]
+    pub frames: Option<PhaseTiming>,
+    #[serde(default)]
+    pub colmap: Option<PhaseTiming>,
+    #[serde(default)]
+    pub brush: Option<PhaseTiming>,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum PhaseState {
@@ -163,6 +186,7 @@ impl ProjectStore {
             },
             orientation: Orientation::default(),
             camera: None,
+            phase_timing: PhaseTimingMap::default(),
             dir: dir.display().to_string(),
         };
         self.save(&project)?;

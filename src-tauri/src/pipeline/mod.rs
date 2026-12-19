@@ -307,6 +307,40 @@ pub fn set_phase(project: &mut Project, phase: &str, state: PhaseState) {
     }
 }
 
+/// Markeer het begin van een fase-run (started_at; duration blijft None tot finish).
+pub fn phase_started(project: &mut Project, phase: &str) {
+    let now = chrono::Utc::now().to_rfc3339();
+    let slot = match phase {
+        "frames" => &mut project.phase_timing.frames,
+        "colmap" => &mut project.phase_timing.colmap,
+        "brush" => &mut project.phase_timing.brush,
+        _ => return,
+    };
+    *slot = Some(crate::projects::PhaseTiming {
+        started_at: now,
+        duration_ms: None,
+    });
+}
+
+/// Zet duration_ms op basis van started_at (alleen als nog niet gezet).
+pub fn phase_finished(project: &mut Project, phase: &str) {
+    let slot = match phase {
+        "frames" => &mut project.phase_timing.frames,
+        "colmap" => &mut project.phase_timing.colmap,
+        "brush" => &mut project.phase_timing.brush,
+        _ => return,
+    };
+    if let Some(t) = slot {
+        if t.duration_ms.is_none() {
+            if let Ok(start) = chrono::DateTime::parse_from_rfc3339(&t.started_at) {
+                let ms = (chrono::Utc::now() - start.with_timezone(&chrono::Utc))
+                    .num_milliseconds();
+                t.duration_ms = Some(ms.max(0) as u64);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -327,5 +361,41 @@ mod tests {
         clear_dir(&tmp.join("bestaat-niet")).unwrap();
 
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn phase_timing_started_en_finished() {
+        use crate::projects::{PhaseState, PhaseStatus, PhaseTimingMap, Preset, Project};
+        let mut p = Project {
+            id: "t".into(),
+            name: "t".into(),
+            source_video: None,
+            created_at: String::new(),
+            preset: Preset::Snel,
+            phase_status: PhaseStatus {
+                frames: PhaseState::Todo,
+                colmap: PhaseState::Todo,
+                brush: PhaseState::Todo,
+            },
+            orientation: Default::default(),
+            camera: None,
+            phase_timing: PhaseTimingMap::default(),
+            dir: String::new(),
+        };
+        phase_started(&mut p, "brush");
+        let t = p.phase_timing.brush.as_ref().unwrap();
+        assert!(t.duration_ms.is_none());
+        assert!(!t.started_at.is_empty());
+
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        phase_finished(&mut p, "brush");
+        let t = p.phase_timing.brush.as_ref().unwrap();
+        let ms = t.duration_ms.expect("duration moet gezet zijn");
+        assert!(ms >= 15, "duration {}ms te klein", ms);
+
+        // finish nogmaals → duration niet overschreven
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        phase_finished(&mut p, "brush");
+        assert_eq!(p.phase_timing.brush.as_ref().unwrap().duration_ms, Some(ms));
     }
 }

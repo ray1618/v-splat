@@ -122,6 +122,7 @@ pub fn run_pipeline_phase_impl<R: tauri::Runtime>(
         *active = Some(job.clone());
     }
 
+    pipeline::phase_started(&mut project, &phase);
     let result = run_phase(app, state, &mut project, &phase, &job);
     if let Err(e) = &result {
         eprintln!("[v-splat] pipeline error phase={}: {}", phase, e);
@@ -129,7 +130,8 @@ pub fn run_pipeline_phase_impl<R: tauri::Runtime>(
         pipeline::emit_log(app, &project_id, &phase, &format!("❌ ERROR: {}", e));
     }
 
-    // Update phase status + persist
+    // Timing afronden + phase status + persist
+    pipeline::phase_finished(&mut project, &phase);
     let state_str = match &result {
         Ok(_) => PhaseState::Done,
         Err(e) if job.is_cancelled() => PhaseState::Todo,

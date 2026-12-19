@@ -2,12 +2,15 @@
 
 import type { Preset } from "../types";
 import { PRESET_PARAMS } from "../types";
+import { formatDuration } from "../format";
+import { useEffect, useState } from "preact/hooks";
 
 export interface Progress {
   projectId: string;
   phase: string;
   line: string;
   step: number | null;
+  startedAt: number;
 }
 
 const PHASE_LABEL: Record<string, string> = {
@@ -29,6 +32,17 @@ export function ProgressOverlay({ progress, preset }: Props) {
       ? Math.min(100, Math.round((progress.step / total) * 100))
       : null;
 
+  // Live elapsed-teller (tikt elke seconde)
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    setElapsed(Date.now() - progress.startedAt);
+    const t = setInterval(
+      () => setElapsed(Date.now() - progress.startedAt),
+      1000,
+    );
+    return () => clearInterval(t);
+  }, [progress.startedAt]);
+
   return (
     <div class="progress-overlay">
       <div class="progress-title">
@@ -42,6 +56,7 @@ export function ProgressOverlay({ progress, preset }: Props) {
             : `Wachten op eerste checkpoint (elke ${PRESET_PARAMS[preset].exportEvery.toLocaleString("nl-NL")} steps)…`}
         </div>
       )}
+      <div class="progress-detail">Bezig: {formatDuration(elapsed)}</div>
       {pct !== null && (
         <div class="progress-bar">
           <div class="progress-bar-fill" style={{ width: `${pct}%` }} />

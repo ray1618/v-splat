@@ -10,6 +10,17 @@ export interface PhaseStatus {
   brush: PhaseState;
 }
 
+export interface PhaseTiming {
+  started_at: string;
+  duration_ms: number | null;
+}
+
+export interface PhaseTimingMap {
+  frames: PhaseTiming | null;
+  colmap: PhaseTiming | null;
+  brush: PhaseTiming | null;
+}
+
 export interface Orientation {
   x: number;
   y: number;
@@ -31,6 +42,7 @@ export interface Project {
   phase_status: PhaseStatus;
   orientation: Orientation;
   camera: CameraState | null;
+  phase_timing: PhaseTimingMap;
   dir: string;
 }
 

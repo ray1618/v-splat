@@ -1,16 +1,19 @@
 // Pipeline fases, presets, live logs
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { PhaseStatus, Preset } from "../types";
+import type { PhaseStatus, PhaseTimingMap, Preset } from "../types";
 import { PRESET_LABELS } from "../types";
+import { formatDuration } from "../format";
 import { onPipelineLog, subscribe } from "../services/tauri";
 
 interface Props {
   projectId: string | null;
   phaseStatus: PhaseStatus | null;
+  phaseTiming: PhaseTimingMap | null;
   preset: Preset;
   onPresetChange: (p: Preset) => void;
   onRunPhase: (phase: string) => void;
+  onRerunAll: () => void;
   onCancel: () => void;
 }
 
@@ -27,12 +30,24 @@ const STATE_BADGE: Record<string, string> = {
   failed: "❌ Mislukt",
 };
 
+/** Som van de durations van alle fases met een afgeronde timing. */
+function totalDuration(timing: PhaseTimingMap | null): string {
+  if (!timing) return "—";
+  const total = (["frames", "colmap", "brush"] as const).reduce(
+    (acc, k) => acc + (timing[k]?.duration_ms ?? 0),
+    0,
+  );
+  return total > 0 ? formatDuration(total) : "—";
+}
+
 export function PipelinePanel({
   projectId,
   phaseStatus,
+  phaseTiming,
   preset,
   onPresetChange,
   onRunPhase,
+  onRerunAll,
   onCancel,
 }: Props) {
   const [logs, setLogs] = useState<string[]>([]);
@@ -82,10 +97,18 @@ export function PipelinePanel({
       <div class="phases">
         {PHASES.map((phase) => {
           const state = phaseStatus[phase.key as keyof PhaseStatus];
+          const timing = phaseTiming?.[phase.key as keyof PhaseTimingMap];
+          const dur =
+            timing?.duration_ms != null
+              ? ` · ${formatDuration(timing.duration_ms)}`
+              : "";
           return (
             <div class="phase-row" key={phase.key}>
               <span class="phase-label">{phase.label}</span>
-              <span class={`badge ${state}`}>{STATE_BADGE[state]}</span>
+              <span class={`badge ${state}`}>
+                {STATE_BADGE[state]}
+                {state === "done" && dur}
+              </span>
               <button
                 class="btn small"
                 disabled={state === "running"}
@@ -96,6 +119,30 @@ export function PipelinePanel({
             </div>
           );
         })}
+        <div class="phase-row">
+          <span class="phase-label">Totaal (laatste run)</span>
+          <span class="badge total">{totalDuration(phaseTiming)}</span>
+          <button
+            class="btn small primary"
+            disabled={
+              phaseStatus.frames === "running" ||
+              phaseStatus.colmap === "running" ||
+              phaseStatus.brush === "running"
+            }
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Alles opnieuw draaien met de huidige preset?\n\nframes/, colmap/ en exports/ worden geleegd en alle fases starten opnieuw (frames → colmap → brush).",
+                )
+              ) {
+                onRerunAll();
+              }
+            }}
+            title="Draai frames → colmap → brush opnieuw (output wordt gewist)"
+          >
+            🔄 Alles opnieuw
+          </button>
+        </div>
         <button class="btn danger" onClick={onCancel}>
           Annuleren
         </button>

@@ -364,6 +364,7 @@ export function App() {
             phase: e.phase,
             line: "",
             step: null,
+            startedAt: Date.now(),
           });
         } else if (e.state === "done" && chained && e.phase !== "brush") {
           setProgress((prev) =>
@@ -428,6 +429,25 @@ export function App() {
       console.error(e);
       setRunError(String(e));
     }
+  };
+
+  /** Alles opnieuw: frames → colmap → brush (auto-chain), output-mappen worden per fase gewist. */
+  const handleRerunAll = () => {
+    if (!selected) return;
+    autoChainRef.current.add(selected.id);
+    setRunError(null);
+    setProgress({
+      projectId: selected.id,
+      phase: "frames",
+      line: "alles opnieuw gestart",
+      step: null,
+      startedAt: Date.now(),
+    });
+    debugLog(`rerun-all voor ${selected.id}`);
+    api.runPipelinePhase(selected.id, "frames").catch((e) => {
+      debugLog(`rerun-all faalde: ${e}`);
+      setRunError(String(e));
+    });
   };
 
   const handlePresetChange = (preset: Preset) => {
@@ -517,9 +537,11 @@ export function App() {
         <PipelinePanel
           projectId={selected?.id ?? null}
           phaseStatus={selected ? (selected.phase_status as PhaseStatus) : null}
+          phaseTiming={selected?.phase_timing ?? null}
           preset={selected?.preset ?? "gebalanceerd"}
           onPresetChange={handlePresetChange}
           onRunPhase={handleRunPhase}
+          onRerunAll={handleRerunAll}
           onCancel={() => selected && api.cancelPipeline(selected.id)}
         />
       </main>
