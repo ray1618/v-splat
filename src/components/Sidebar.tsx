@@ -19,6 +19,7 @@ const VIDEO_EXTENSIONS = [
 ];
 
 interface Props {
+  version: string | null;
   projects: Project[];
   selectedId: string | null;
   onSelect: (project: Project) => void;
@@ -34,6 +35,7 @@ interface Props {
 }
 
 export function Sidebar({
+  version,
   projects,
   selectedId,
   onSelect,
@@ -74,8 +76,11 @@ export function Sidebar({
     <aside class="sidebar">
       <div class="sidebar-header">
         <h2>V-Splat</h2>
-        <span class="build-stamp" title="Build tijd van de geladen JS">
-          build {__BUILD_TIME__.slice(11, 19)}
+        <span
+          class="build-stamp"
+          title="App-versie en build tijd van de geladen JS"
+        >
+          v{version ?? "?"} · build {__BUILD_TIME__.slice(11, 19)}
         </span>
       </div>
 

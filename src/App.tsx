@@ -6,6 +6,7 @@ import {
   save as saveDialog,
 } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { getVersion } from "@tauri-apps/api/app";
 import { Sidebar } from "./components/Sidebar";
 import { PipelinePanel } from "./components/PipelinePanel";
 import { InspectorPanel } from "./components/InspectorPanel";
@@ -56,6 +57,7 @@ export function App() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraModeName>("orbit");
+  const [version, setVersion] = useState<string | null>(null);
   // Projecten die automatisch door de hele pipeline moeten (frames→colmap→brush)
   const autoChainRef = useRef<Set<string>>(new Set());
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -76,6 +78,9 @@ export function App() {
     api.getToolStatus().then(setTools).catch(console.error);
     api.listProjects().then(setProjects).catch(console.error);
     api.getSettings().then(setSettings).catch(console.error);
+    getVersion()
+      .then(setVersion)
+      .catch(() => setVersion(null));
 
     debugLog(`UI gestart — build ${__BUILD_TIME__}`);
     const onErr = (e: ErrorEvent) => debugLog(`window.error: ${e.message}`);
@@ -426,6 +431,7 @@ export function App() {
   return (
     <div class="app">
       <Sidebar
+        version={version}
         projects={projects}
         selectedId={selected?.id ?? null}
         onSelect={handleSelect}
