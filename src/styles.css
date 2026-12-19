@@ -58,6 +58,16 @@ body {
 .sidebar-header h2 {
   font-size: 18px;
   font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-logo {
+  height: 24px;
+  width: 24px;
+  border-radius: 6px;
+  object-fit: contain;
 }
 
 .build-stamp {

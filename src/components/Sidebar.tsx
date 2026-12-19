@@ -75,7 +75,10 @@ export function Sidebar({
   return (
     <aside class="sidebar">
       <div class="sidebar-header">
-        <h2>V-Splat</h2>
+        <h2>
+          <img src="/v-splat-logo.png" class="app-logo" alt="V" />
+          Splat
+        </h2>
         <span
           class="build-stamp"
           title="App-versie en build tijd van de geladen JS"
