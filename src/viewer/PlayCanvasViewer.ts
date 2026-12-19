@@ -29,7 +29,10 @@ export class PlayCanvasViewer {
     this.app = new pc.Application(canvas, {
       graphicsDeviceOptions: { antialias: true },
     });
-    this.app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+    // FILLMODE_NONE: de canvas Houdt de CSS-grootte (100% van .viewport-wrap).
+    // FILLMODE_FILL_WINDOW zet inline width/height = venstergrootte, waardoor de
+    // canvas over de InspectorPanel (rechts) heen schuift.
+    this.app.setCanvasFillMode(pc.FILLMODE_NONE);
     this.app.setCanvasResolution(pc.RESOLUTION_AUTO);
 
     this.camera = new pc.Entity("camera");
@@ -71,7 +74,7 @@ export class PlayCanvasViewer {
         this.camera.setPosition(
           this.orbitTarget.x + this.orbitDist * cp * sy,
           this.orbitTarget.y + this.orbitDist * sp,
-          this.orbitTarget.z + this.orbitDist * cp * cy
+          this.orbitTarget.z + this.orbitDist * cp * cy,
         );
         this.camera.lookAt(this.orbitTarget);
       } else {
@@ -80,7 +83,7 @@ export class PlayCanvasViewer {
         this.camera.setPosition(
           this.camera.getPosition().x + delta.x,
           this.camera.getPosition().y + delta.y,
-          this.camera.getPosition().z + delta.z
+          this.camera.getPosition().z + delta.z,
         );
         const deg = 180 / Math.PI;
         this.camera.setEulerAngles(this.fly.pitch * deg, this.fly.yaw * deg, 0);
@@ -118,15 +121,21 @@ export class PlayCanvasViewer {
       lastX = e.clientX;
       lastY = e.clientY;
       this.orbitYaw -= dx * 0.005;
-      this.orbitPitch = Math.max(-1.5, Math.min(1.5, this.orbitPitch + dy * 0.005));
+      this.orbitPitch = Math.max(
+        -1.5,
+        Math.min(1.5, this.orbitPitch + dy * 0.005),
+      );
     });
     canvas.addEventListener(
       "wheel",
       (e) => {
         e.preventDefault();
-        this.orbitDist = Math.max(0.1, Math.min(200, this.orbitDist * (1 + Math.sign(e.deltaY) * 0.1)));
+        this.orbitDist = Math.max(
+          0.1,
+          Math.min(200, this.orbitDist * (1 + Math.sign(e.deltaY) * 0.1)),
+        );
       },
-      { passive: false }
+      { passive: false },
     );
   }
 
@@ -150,7 +159,9 @@ export class PlayCanvasViewer {
     try {
       await new Promise<void>((resolve, reject) => {
         asset.on("load", () => resolve());
-        asset.on("error", (err: unknown) => reject(new Error(`gsplat load failed (${ext}): ${err}`)));
+        asset.on("error", (err: unknown) =>
+          reject(new Error(`gsplat load failed (${ext}): ${err}`)),
+        );
         this.app.assets.load(asset);
       });
     } catch (err) {
@@ -173,7 +184,11 @@ export class PlayCanvasViewer {
       asset: asset,
       castShadows: false,
     });
-    entity.setEulerAngles(this.orientation.x, this.orientation.y, this.orientation.z);
+    entity.setEulerAngles(
+      this.orientation.x,
+      this.orientation.y,
+      this.orientation.z,
+    );
     this.app.root.addChild(entity);
 
     this.splatEntity = entity;
@@ -187,10 +202,12 @@ export class PlayCanvasViewer {
 
   /** Bereken het middelpunt van de splat en centreer de camera (alleen bij eerste load). */
   private autoCenter() {
-    const res = this.splatAsset?.resource as unknown as {
-      numSplats?: number;
-      aabb?: pc.BoundingBox;
-    } | undefined;
+    const res = this.splatAsset?.resource as unknown as
+      | {
+          numSplats?: number;
+          aabb?: pc.BoundingBox;
+        }
+      | undefined;
     const aabb = res?.aabb;
     if (aabb) {
       const center = aabb.center;
@@ -232,7 +249,9 @@ export class PlayCanvasViewer {
       const dz = pos.z - this.orbitTarget.z;
       this.orbitDist = Math.max(0.1, Math.sqrt(dx * dx + dy * dy + dz * dz));
       this.orbitYaw = Math.atan2(dx, dz);
-      this.orbitPitch = Math.asin(Math.max(-1, Math.min(1, dy / this.orbitDist)));
+      this.orbitPitch = Math.asin(
+        Math.max(-1, Math.min(1, dy / this.orbitDist)),
+      );
     }
     this.cameraMode = mode;
   }

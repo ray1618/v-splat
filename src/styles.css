@@ -11,7 +11,9 @@
   --accent-hover: #4a7de0;
   --danger: #e05b5b;
   --ok: #4caf7d;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    sans-serif;
 }
 
 * {
@@ -20,7 +22,9 @@
   padding: 0;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
   overflow: hidden;
 }
@@ -171,6 +175,7 @@ body {
   position: relative;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 .viewport {
@@ -250,7 +255,9 @@ body {
 }
 
 @keyframes progress-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .progress-detail {
@@ -370,9 +377,15 @@ body {
   background: var(--bg-hover);
 }
 
-.badge.done { color: var(--ok); }
-.badge.running { color: var(--accent); }
-.badge.failed { color: var(--danger); }
+.badge.done {
+  color: var(--ok);
+}
+.badge.running {
+  color: var(--accent);
+}
+.badge.failed {
+  color: var(--danger);
+}
 
 .log-window {
   flex: 1;
@@ -556,8 +569,12 @@ input[type="color"] {
   border-bottom: 1px solid var(--border);
 }
 
-.tool-table tr.ok td:nth-child(2) { color: var(--ok); }
-.tool-table tr.missing td:nth-child(2) { color: var(--danger); }
+.tool-table tr.ok td:nth-child(2) {
+  color: var(--ok);
+}
+.tool-table tr.missing td:nth-child(2) {
+  color: var(--danger);
+}
 
 .path-cell {
   font-family: "SF Mono", Menlo, monospace;
