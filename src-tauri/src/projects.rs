@@ -12,7 +12,25 @@ pub struct Project {
     pub preset: Preset,
     pub phase_status: PhaseStatus,
     pub orientation: Orientation,
+    /// Opgeslagen camera-startpositie (modus + positie + target). Oude project.json's missen dit veld.
+    #[serde(default)]
+    pub camera: Option<CameraState>,
     pub dir: String,
+}
+
+/// Opgeslagen camera-startpositie van een project (wordt bij selecteren toegepast).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CameraState {
+    pub mode: CameraMode,
+    pub position: [f32; 3],
+    pub target: [f32; 3],
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum CameraMode {
+    Orbit,
+    Fly,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
@@ -144,6 +162,7 @@ impl ProjectStore {
                 brush: PhaseState::Todo,
             },
             orientation: Orientation::default(),
+            camera: None,
             dir: dir.display().to_string(),
         };
         self.save(&project)?;
@@ -202,6 +221,40 @@ mod tests {
         let loaded = store.load(&p.id).unwrap();
         assert_eq!(loaded.name, "Test");
         assert_eq!(loaded.preset, Preset::Gebalanceerd);
+        assert!(loaded.camera.is_none());
+        store.delete(&p.id).unwrap();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn camera_state_roundtrip_en_oude_json_zonder_camera() {
+        let tmp = std::env::temp_dir().join(format!("v-splat-test-{}", uuid::Uuid::new_v4()));
+        let store = ProjectStore::new(tmp.clone());
+        let mut p = store.create("Cam", None, Preset::Snel).unwrap();
+
+        // camera opslaan en teruglezen
+        p.camera = Some(CameraState {
+            mode: CameraMode::Orbit,
+            position: [1.0, 2.0, 5.0],
+            target: [0.0, 0.0, 0.0],
+        });
+        store.save(&p).unwrap();
+        let loaded = store.load(&p.id).unwrap();
+        let cam = loaded.camera.expect("camera moet bewaard zijn");
+        assert_eq!(cam.mode, CameraMode::Orbit);
+        assert_eq!(cam.position, [1.0, 2.0, 5.0]);
+
+        // oude project.json zonder "camera" veld moet deserializen als None
+        let old_json = r#"{
+            "id": "x", "name": "oud", "source_video": null, "created_at": "2026-01-01T00:00:00Z",
+            "preset": "snel",
+            "phase_status": {"frames": "done", "colmap": "todo", "brush": "todo"},
+            "orientation": {"x": 0.0, "y": 0.0, "z": 0.0},
+            "dir": "/tmp/x"
+        }"#;
+        let old: Project = serde_json::from_str(old_json).unwrap();
+        assert!(old.camera.is_none());
+
         store.delete(&p.id).unwrap();
         let _ = std::fs::remove_dir_all(&tmp);
     }

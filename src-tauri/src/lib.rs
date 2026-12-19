@@ -33,6 +33,7 @@ pub fn run() {
             commands::create_project,
             commands::delete_project,
             commands::open_project,
+            commands::save_view,
             commands::run_pipeline_phase,
             commands::cancel_pipeline,
             commands::load_splat_file,

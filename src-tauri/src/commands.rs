@@ -2,7 +2,7 @@
 
 use crate::binary_resolver::{BinaryResolver, ToolInfo};
 use crate::pipeline::{self, PipelineJob};
-use crate::projects::{PhaseState, Preset, Project, ProjectStore};
+use crate::projects::{CameraState, Orientation, PhaseState, Preset, Project, ProjectStore};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, State};
@@ -57,6 +57,26 @@ pub fn delete_project(state: State<AppState>, id: String) -> Result<(), String> 
 pub fn open_project(state: State<AppState>, id: String) -> Result<Project, String> {
     let store = state.store.lock().unwrap();
     store.load(&id).map_err(|e| e.to_string())
+}
+
+/// Sla de camera-startpositie (en evt. oriëntatie) van een project op in project.json.
+#[tauri::command]
+pub fn save_view(
+    state: State<AppState>,
+    project_id: String,
+    camera: Option<CameraState>,
+    orientation: Option<Orientation>,
+) -> Result<Project, String> {
+    let store = state.store.lock().unwrap();
+    let mut project = store.load(&project_id).map_err(|e| e.to_string())?;
+    if camera.is_some() {
+        project.camera = camera;
+    }
+    if let Some(o) = orientation {
+        project.orientation = o;
+    }
+    store.save(&project).map_err(|e| e.to_string())?;
+    Ok(project)
 }
 
 /// Start een pipeline-fase voor een project. Streamt logs via "pipeline-log" events.

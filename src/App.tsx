@@ -22,6 +22,7 @@ import {
   subscribe,
 } from "./services/tauri";
 import type {
+  CameraState,
   Orientation,
   PhaseStatus,
   Preset,
@@ -60,6 +61,9 @@ export function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selected?.id ?? null;
+  const selectedRef = useRef<Project | null>(null);
+  selectedRef.current = selected;
+  const saveViewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Init viewer + load data
   useEffect(() => {
@@ -121,6 +125,9 @@ export function App() {
   const handleSelect = (p: Project) => {
     setSelected(p);
     setOrientation(p.orientation);
+    // Herstel opgeslagen camera-startpositie (anders default)
+    if (p.camera) viewerRef.current?.applyCameraState(p.camera);
+    else viewerRef.current?.resetCamera();
     // Laad de recentste export als die er al is; anders leeg preview
     api
       .latestExportPath(p.id)
@@ -133,6 +140,58 @@ export function App() {
         viewerRef.current?.clearSplat();
       })
       .catch((e) => debugLog(`select ${p.id} → export laden faalde: ${e}`));
+  };
+
+  /** Sla camera-startpositie + oriëntatie op in project.json en update state. */
+  const handleSaveView = async (
+    camera: CameraState | null,
+    orientation: Orientation,
+  ) => {
+    if (!selected) return;
+    try {
+      const updated = await api.saveView(selected.id, camera, orientation);
+      setSelected(updated);
+      setProjects((prev) =>
+        prev.map((p) => (p.id === updated.id ? updated : p)),
+      );
+      debugLog(
+        `view opgeslagen voor ${selected.id} (camera=${camera ? camera.mode : "ongewijzigd"})`,
+      );
+    } catch (e) {
+      debugLog(`saveView faalde: ${e}`);
+      setRunError(String(e));
+    }
+  };
+
+  const handleSaveCamera = () => {
+    if (!viewerRef.current) return;
+    handleSaveView(viewerRef.current.getCameraState(), orientation);
+  };
+
+  const handleOrientationChange = (o: Orientation) => {
+    setOrientation(o);
+    // persist gedebounced (slider sleept → niet bij elke tick wegschrijven)
+    if (saveViewTimer.current) clearTimeout(saveViewTimer.current);
+    saveViewTimer.current = setTimeout(() => {
+      if (selectedIdRef.current) {
+        api
+          .saveView(
+            selectedIdRef.current,
+            selectedRef.current?.camera ?? null,
+            o,
+          )
+          .catch((e) => debugLog(`oriëntatie opslaan faalde: ${e}`));
+      }
+    }, 500);
+  };
+
+  const handleResetCamera = () => {
+    if (selected?.camera && viewerRef.current) {
+      // Geanimeerd (2s, ease-in-out) terug naar de opgeslagen startpositie
+      viewerRef.current.animateToCameraState(selected.camera);
+    } else {
+      viewerRef.current?.resetCamera();
+    }
   };
 
   const handleCreate = async (
@@ -436,11 +495,13 @@ export function App() {
 
       <InspectorPanel
         orientation={orientation}
-        onOrientationChange={setOrientation}
+        onOrientationChange={handleOrientationChange}
         stats={stats}
         onExport={handleExport}
         onRevealExport={handleRevealExport}
-        onResetCamera={() => viewerRef.current?.resetCamera()}
+        onResetCamera={handleResetCamera}
+        onSaveCamera={handleSaveCamera}
+        hasSavedCamera={selected?.camera != null}
         background={background}
         onBackgroundChange={setBackground}
       />

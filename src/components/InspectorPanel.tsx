@@ -9,6 +9,8 @@ interface Props {
   onExport: () => void;
   onRevealExport: () => void;
   onResetCamera: () => void;
+  onSaveCamera: () => void;
+  hasSavedCamera: boolean;
   background: string;
   onBackgroundChange: (hex: string) => void;
 }
@@ -20,6 +22,8 @@ export function InspectorPanel({
   onExport,
   onRevealExport,
   onResetCamera,
+  onSaveCamera,
+  hasSavedCamera,
   background,
   onBackgroundChange,
 }: Props) {
@@ -32,7 +36,10 @@ export function InspectorPanel({
         max={180}
         value={orientation[axis]}
         onInput={(e) =>
-          onOrientationChange({ ...orientation, [axis]: Number((e.target as HTMLInputElement).value) })
+          onOrientationChange({
+            ...orientation,
+            [axis]: Number((e.target as HTMLInputElement).value),
+          })
         }
       />
       <span class="slider-value">{orientation[axis]}°</span>
@@ -57,11 +64,20 @@ export function InspectorPanel({
           <input
             type="color"
             value={background}
-            onInput={(e) => onBackgroundChange((e.target as HTMLInputElement).value)}
+            onInput={(e) =>
+              onBackgroundChange((e.target as HTMLInputElement).value)
+            }
           />
         </label>
+        <button
+          class="btn small"
+          onClick={onSaveCamera}
+          title="Huidige camera-positie opslaan als startpositie van dit project"
+        >
+          📷 Startpositie opslaan
+        </button>
         <button class="btn small" onClick={onResetCamera}>
-          Reset camera
+          {hasSavedCamera ? "Terug naar startpositie" : "Reset camera"}
         </button>
         {stats && (
           <div class="stats">

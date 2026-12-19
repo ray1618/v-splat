@@ -9,6 +9,8 @@ import type {
   ToolInfo,
   PipelineLogEvent,
   CheckpointEvent,
+  CameraState,
+  Orientation,
 } from "../types";
 
 export const api = {
@@ -33,6 +35,12 @@ export const api = {
   saveSettings: (settings: Settings) =>
     invoke<void>("save_settings", { settings }),
   autotestVideo: () => invoke<string | null>("autotest_video"),
+  /** Sla camera-startpositie en/of oriëntatie op in project.json. Geeft het bijgewerkte project terug. */
+  saveView: (
+    projectId: string,
+    camera: CameraState | null,
+    orientation: Orientation | null,
+  ) => invoke<Project>("save_view", { projectId, camera, orientation }),
 };
 
 /** Stuur een debugregel naar de terminal (fire-and-forget). */

@@ -2,6 +2,14 @@
 
 import * as pc from "playcanvas";
 import { FreeFlyController, type CameraModeName } from "./cameraControllers";
+import type { CameraState } from "../types";
+import {
+  DEFAULT_CAMERA_ANIM_DURATION,
+  sampleCameraAnimation,
+  startCameraAnimation,
+  type CameraAnimation,
+  type CameraPose,
+} from "./cameraAnimation";
 
 export interface ViewerStats {
   splatCount: number;
@@ -24,6 +32,11 @@ export class PlayCanvasViewer {
   private cameraMode: CameraModeName = "orbit";
   private fly = new FreeFlyController();
   private flySpeed = 3;
+  /** true zodra een opgeslagen camera-positie is toegepast (dan niet auto-centeren). */
+  private cameraApplied = false;
+  /** Lopende "terug naar startpositie"-animatie (null = geen animatie). */
+  private cameraAnim: CameraAnimation | null = null;
+  private cameraAnimTarget: CameraState | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.app = new pc.Application(canvas, {
@@ -60,12 +73,34 @@ export class PlayCanvasViewer {
     this.initOrbitControls(canvas);
     this.fly.attach(canvas);
 
+    // Input breekt een lopende camera-animatie af (camera reageert dan direct weer)
+    const interrupt = () => this.cancelCameraAnimation();
+    canvas.addEventListener("mousedown", interrupt);
+    canvas.addEventListener("wheel", interrupt, { passive: true });
+    window.addEventListener("keydown", interrupt);
+
     window.addEventListener("resize", () => this.app.resizeCanvas());
 
     // FPS tracking via frame counter + interval (performance.now() is onbetrouwbaar in WKWebView)
     let frameCount = 0;
     this.app.on("update", (dt: number) => {
       frameCount++;
+      if (this.cameraAnim) {
+        const { pose, done } = sampleCameraAnimation(this.cameraAnim, dt);
+        this.camera.setPosition(
+          pose.position[0],
+          pose.position[1],
+          pose.position[2],
+        );
+        this.camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
+        if (done) {
+          const target = this.cameraAnimTarget;
+          this.cameraAnim = null;
+          this.cameraAnimTarget = null;
+          if (target) this.applyCameraState(target);
+        }
+        return;
+      }
       if (this.cameraMode === "orbit") {
         const cy = Math.cos(this.orbitYaw);
         const sy = Math.sin(this.orbitYaw);
@@ -194,8 +229,8 @@ export class PlayCanvasViewer {
     this.splatEntity = entity;
     this.splatAsset = asset;
 
-    // Auto-center op eerste load
-    this.autoCenter();
+    // Auto-center alleen als er geen opgeslagen camera-positie is toegepast
+    if (!this.cameraApplied) this.autoCenter();
 
     return this.splatCount();
   }
@@ -269,7 +304,55 @@ export class PlayCanvasViewer {
     this.cameraMode = mode;
   }
 
-  resetCamera() {
+  /**
+   * Animeer de camera in `duration` seconden (ease-in-out) naar een opgeslagen
+   * startpositie. Input (klik/drag/toets) breekt de animatie af.
+   */
+  animateToCameraState(
+    cs: CameraState,
+    duration: number = DEFAULT_CAMERA_ANIM_DURATION,
+  ) {
+    const from: CameraPose = {
+      position: [...this.getCameraState().position],
+      target: [...this.getCameraState().target],
+    };
+    const to: CameraPose = {
+      position: [...cs.position],
+      target: [...cs.target],
+    };
+    this.cameraAnim = startCameraAnimation(from, to, duration);
+    this.cameraAnimTarget = cs;
+  }
+
+  /** Stop een lopende camera-animatie en sync de besturing met de huidige camera. */
+  cancelCameraAnimation() {
+    if (!this.cameraAnim) return;
+    this.cameraAnim = null;
+    this.cameraAnimTarget = null;
+    this.syncControlsFromCamera();
+  }
+
+  /** Herbereken orbit/fly-state uit de huidige camera-positie/richting (na interrupt). */
+  private syncControlsFromCamera() {
+    const pos = this.camera.getPosition();
+    const fwd = this.camera.forward;
+    const clampY = Math.max(-1, Math.min(1, fwd.y));
+    if (this.cameraMode === "orbit") {
+      this.orbitTarget.copy(pos).add(fwd.clone().mulScalar(this.orbitDist));
+      this.orbitYaw = Math.atan2(-fwd.x, -fwd.z);
+      this.orbitPitch = Math.asin(clampY);
+    } else {
+      this.fly.yaw = Math.atan2(-fwd.x, -fwd.z);
+      this.fly.pitch = Math.asin(clampY);
+    }
+  }
+
+  resetCamera(saved?: CameraState | null) {
+    if (saved) {
+      this.applyCameraState(saved);
+      return;
+    }
+    this.cameraApplied = false;
     this.orbitYaw = 0;
     this.orbitPitch = -0.3;
     this.orbitDist = 5;
@@ -277,6 +360,54 @@ export class PlayCanvasViewer {
     this.fly.yaw = 0;
     this.fly.pitch = -0.3;
     this.autoCenter();
+  }
+
+  /** Huidige camera-positie + modus als CameraState (om op te slaan als startpositie). */
+  getCameraState(): CameraState {
+    const pos = this.camera.getPosition();
+    let target: pc.Vec3;
+    if (this.cameraMode === "orbit") {
+      target = this.orbitTarget;
+    } else {
+      // fly: neem een punt 5m vóór de camera als "kijk-doel"
+      target = pos.clone().add(this.camera.forward.clone().mulScalar(5));
+    }
+    return {
+      mode: this.cameraMode,
+      position: [pos.x, pos.y, pos.z],
+      target: [target.x, target.y, target.z],
+    };
+  }
+
+  /** Herstel een opgeslagen camera-startpositie. */
+  applyCameraState(cs: CameraState) {
+    const pos = new pc.Vec3(cs.position[0], cs.position[1], cs.position[2]);
+    const target = new pc.Vec3(cs.target[0], cs.target[1], cs.target[2]);
+    this.cameraApplied = true;
+    if (cs.mode === "fly") {
+      this.cameraMode = "fly";
+      this.camera.setPosition(pos);
+      const fwd = target.clone().sub(pos);
+      if (fwd.lengthSq() > 1e-8) {
+        fwd.normalize();
+        this.fly.yaw = Math.atan2(-fwd.x, -fwd.z);
+        this.fly.pitch = Math.asin(Math.max(-1, Math.min(1, fwd.y)));
+      }
+    } else {
+      this.cameraMode = "orbit";
+      this.orbitTarget.copy(target);
+      const dx = pos.x - target.x;
+      const dy = pos.y - target.y;
+      const dz = pos.z - target.z;
+      this.orbitDist = Math.max(0.1, Math.sqrt(dx * dx + dy * dy + dz * dz));
+      this.orbitYaw = Math.atan2(dx, dz);
+      this.orbitPitch = Math.asin(
+        Math.max(-1, Math.min(1, dy / this.orbitDist)),
+      );
+      // fly-state synchroon houden voor als de gebruiker wisselt
+      this.fly.yaw = this.orbitYaw;
+      this.fly.pitch = this.orbitPitch;
+    }
   }
 
   onStats(handler: (stats: ViewerStats) => void) {
