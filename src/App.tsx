@@ -31,6 +31,7 @@ import type {
   Settings,
   ToolInfo,
 } from "./types";
+import { PRESET_LABELS } from "./types";
 
 const DEFAULT_BG = "#1a1a1f";
 
@@ -426,6 +427,16 @@ export function App() {
   const handlePresetChange = (preset: Preset) => {
     if (!selected) return;
     setSelected({ ...selected, preset });
+    // Preset direct persisteren in project.json (bij herladen blijft de keuze staan)
+    api
+      .saveView(selected.id, null, null, preset)
+      .then((updated) => {
+        setProjects((prev) =>
+          prev.map((p) => (p.id === updated.id ? updated : p)),
+        );
+        debugLog(`preset opgeslagen: ${selected.id} → ${preset}`);
+      })
+      .catch((e) => debugLog(`preset opslaan faalde: ${e}`));
   };
 
   return (
@@ -471,6 +482,14 @@ export function App() {
           >
             ⚙
           </button>
+          {selected && (
+            <div
+              class="preset-badge"
+              title={`Preset gebruikt voor dit project: ${PRESET_LABELS[selected.preset]}`}
+            >
+              Preset: {PRESET_LABELS[selected.preset].split(" ")[0]}
+            </div>
+          )}
           <div class="camera-mode-toggle">
             {CAMERA_MODES.map((m) => (
               <button

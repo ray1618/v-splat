@@ -143,6 +143,21 @@ pub fn run_streaming<R: Runtime>(
     })
 }
 
+/// Leeg een output-map vóór een herrun (oude resultaten worden vervangen, geen mix oud/nieuw).
+pub fn clear_dir(dir: &Path) -> anyhow::Result<()> {
+    if dir.exists() {
+        for entry in std::fs::read_dir(dir)? {
+            let p = entry?.path();
+            if p.is_dir() {
+                std::fs::remove_dir_all(&p)?;
+            } else {
+                std::fs::remove_file(&p)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Fase 1: video → scherpe frames in <project>/frames/.
 pub fn run_frames_phase<R: Runtime>(
     app: &AppHandle<R>,
@@ -161,6 +176,11 @@ pub fn run_frames_phase<R: Runtime>(
         .ok_or_else(|| anyhow::anyhow!("project heeft geen bronvideo"))?;
 
     let preset = project.preset.frame_params();
+
+    // Oude frames opruimen (herrun → geen mix van oude en nieuwe frames)
+    clear_dir(&frames_dir)?;
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+    emit_log(app, &project.id, phase, "frames/ geleegd vóór nieuwe run");
 
     // 1. Probe
     let info = ffmpeg::probe_video(resolver, Path::new(video_path))?;
@@ -227,6 +247,12 @@ pub fn run_colmap_phase<R: Runtime>(
     let app = app.clone();
     let project_id = project.id.clone();
     let dir = project.dir.clone();
+
+    // Oude COLMAP-output opruimen (herrun → geen stale sparse models)
+    let colmap_dir = Path::new(&dir).join("colmap");
+    clear_dir(&colmap_dir)?;
+    emit_log(&app, &project_id, "colmap", "colmap/ geleegd vóór nieuwe run");
+
     colmap::run_colmap(resolver, Path::new(&dir), params, move |line| {
         emit_log(&app, &project_id, "colmap", line);
     }, job)
@@ -246,6 +272,11 @@ pub fn run_brush_phase<R: Runtime>(
     let app_cp = app.clone();
     let pid_cp = project.id.clone();
     let dir = project.dir.clone();
+
+    // Oude exports opruimen (herrun → final.ply/checkpoints zijn van de nieuwe run)
+    let exports_dir = Path::new(&dir).join("exports");
+    clear_dir(&exports_dir)?;
+    emit_log(&app_log, &pid_log, "brush", "exports/ geleegd vóór nieuwe run");
 
     brush::run_brush(
         resolver,
@@ -273,5 +304,28 @@ pub fn set_phase(project: &mut Project, phase: &str, state: PhaseState) {
         "colmap" => project.phase_status.colmap = state,
         "brush" => project.phase_status.brush = state,
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clear_dir_maakt_map_leeg_maar_behoudt_map() {
+        let tmp = std::env::temp_dir().join(format!("v-splat-clear-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(tmp.join("sub")).unwrap();
+        std::fs::write(tmp.join("a.jpg"), b"x").unwrap();
+        std::fs::write(tmp.join("sub/b.bin"), b"y").unwrap();
+
+        clear_dir(&tmp).unwrap();
+        assert!(tmp.exists());
+        assert_eq!(std::fs::read_dir(&tmp).unwrap().count(), 0);
+
+        // lege/niet-bestaande map mag geen error geven
+        clear_dir(&tmp).unwrap();
+        clear_dir(&tmp.join("bestaat-niet")).unwrap();
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

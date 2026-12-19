@@ -59,13 +59,14 @@ pub fn open_project(state: State<AppState>, id: String) -> Result<Project, Strin
     store.load(&id).map_err(|e| e.to_string())
 }
 
-/// Sla de camera-startpositie (en evt. oriëntatie) van een project op in project.json.
+/// Sla de camera-startpositie (en evt. oriëntatie/preset) van een project op in project.json.
 #[tauri::command]
 pub fn save_view(
     state: State<AppState>,
     project_id: String,
     camera: Option<CameraState>,
     orientation: Option<Orientation>,
+    preset: Option<Preset>,
 ) -> Result<Project, String> {
     let store = state.store.lock().unwrap();
     let mut project = store.load(&project_id).map_err(|e| e.to_string())?;
@@ -74,6 +75,9 @@ pub fn save_view(
     }
     if let Some(o) = orientation {
         project.orientation = o;
+    }
+    if let Some(p) = preset {
+        project.preset = p;
     }
     store.save(&project).map_err(|e| e.to_string())?;
     Ok(project)
