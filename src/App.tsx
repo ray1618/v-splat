@@ -58,7 +58,7 @@ export function App() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraModeName>("orbit");
-  const [invertY, setInvertY] = useState(false);
+  const [invertY, setInvertY] = useState(true);
   const [version, setVersion] = useState<string | null>(null);
   // Projecten die automatisch door de hele pipeline moeten (frames→colmap→brush)
   const autoChainRef = useRef<Set<string>>(new Set());
@@ -511,9 +511,26 @@ export function App() {
           {selected && (
             <div
               class="preset-badge"
-              title={`Preset gebruikt voor dit project: ${PRESET_LABELS[selected.preset]}`}
+              title={
+                selected.used_preset
+                  ? `Splat gemaakt met: ${PRESET_LABELS[selected.used_preset]}${
+                      selected.used_preset !== selected.preset
+                        ? `\nGeselecteerd: ${PRESET_LABELS[selected.preset]} (nog niet gedraaid)`
+                        : ""
+                    }`
+                  : `Preset geselecteerd: ${PRESET_LABELS[selected.preset]} (nog geen splat gemaakt)`
+              }
             >
-              Preset: {PRESET_LABELS[selected.preset].split(" ")[0]}
+              {selected.used_preset
+                ? `Splat: ${PRESET_LABELS[selected.used_preset].split(" ")[0]}`
+                : `Preset: ${PRESET_LABELS[selected.preset].split(" ")[0]}`}
+              {selected.used_preset &&
+                selected.used_preset !== selected.preset && (
+                  <div class="preset-badge-warn">
+                    Geselecteerd: {PRESET_LABELS[selected.preset].split(" ")[0]}{" "}
+                    — nog niet gedraaid
+                  </div>
+                )}
             </div>
           )}
           <div class="camera-mode-toggle">

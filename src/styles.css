@@ -221,6 +221,12 @@ body {
   z-index: 10;
 }
 
+.preset-badge-warn {
+  margin-top: 2px;
+  font-size: 10px;
+  color: #e0a458;
+}
+
 .camera-mode-toggle {
   position: absolute;
   bottom: 12px;

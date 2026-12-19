@@ -379,6 +379,7 @@ mod tests {
             },
             orientation: Default::default(),
             camera: None,
+            used_preset: None,
             phase_timing: PhaseTimingMap::default(),
             dir: String::new(),
         };

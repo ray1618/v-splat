@@ -132,6 +132,10 @@ pub fn run_pipeline_phase_impl<R: tauri::Runtime>(
 
     // Timing afronden + phase status + persist
     pipeline::phase_finished(&mut project, &phase);
+    // Bij succesvolle brush: registreer de preset waarmee de splat is gemaakt
+    if phase == "brush" && result.is_ok() {
+        project.used_preset = Some(project.preset);
+    }
     let state_str = match &result {
         Ok(_) => PhaseState::Done,
         Err(e) if job.is_cancelled() => PhaseState::Todo,

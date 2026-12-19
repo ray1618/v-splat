@@ -15,6 +15,9 @@ pub struct Project {
     /// Opgeslagen camera-startpositie (modus + positie + target). Oude project.json's missen dit veld.
     #[serde(default)]
     pub camera: Option<CameraState>,
+    /// Preset waarmee de splat laatst succesvol is getraind (brush Klaar).
+    #[serde(default)]
+    pub used_preset: Option<Preset>,
     /// Timing per fase van de laatste run. Ontbreekt in oude project.json's.
     #[serde(default)]
     pub phase_timing: PhaseTimingMap,
@@ -186,6 +189,7 @@ impl ProjectStore {
             },
             orientation: Orientation::default(),
             camera: None,
+            used_preset: None,
             phase_timing: PhaseTimingMap::default(),
             dir: dir.display().to_string(),
         };
@@ -278,6 +282,7 @@ mod tests {
         }"#;
         let old: Project = serde_json::from_str(old_json).unwrap();
         assert!(old.camera.is_none());
+        assert!(old.used_preset.is_none());
 
         store.delete(&p.id).unwrap();
         let _ = std::fs::remove_dir_all(&tmp);

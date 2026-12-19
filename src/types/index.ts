@@ -42,6 +42,7 @@ export interface Project {
   phase_status: PhaseStatus;
   orientation: Orientation;
   camera: CameraState | null;
+  used_preset: Preset | null;
   phase_timing: PhaseTimingMap;
   dir: string;
 }
