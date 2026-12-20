@@ -39,12 +39,12 @@ pub fn create_project(
     preset: Preset,
 ) -> Result<Project, String> {
     if name.trim().is_empty() {
-        return Err("Projectnaam mag niet leeg zijn".to_string());
+        return Err("Project name must not be empty".to_string());
     }
     let store = state.store.lock().unwrap();
     store
         .create(&name, source_video, preset)
-        .map_err(|e| format!("Kon project niet aanmaken in {}: {}", store.root.display(), e))
+        .map_err(|e| format!("Could not create project in {}: {}", store.root.display(), e))
 }
 
 #[tauri::command]
@@ -117,7 +117,7 @@ pub fn run_pipeline_phase_impl<R: tauri::Runtime>(
     {
         let mut active = state.active_job.lock().unwrap();
         if active.is_some() {
-            return Err("er draait al een pipeline-job".to_string());
+            return Err("a pipeline job is already running".to_string());
         }
         *active = Some(job.clone());
     }
@@ -147,12 +147,12 @@ pub fn run_pipeline_phase_impl<R: tauri::Runtime>(
                     &project_id,
                     &phase,
                     &format!(
-                        "🧭 horizon automatisch gezet ({}): oriëntatie ({}, {}, {})",
+                        "🧭 horizon set automatically ({}): orientation ({}, {}, {})",
                         h.method, h.x, h.y, h.z
                     ),
                 );
             }
-            Err(e) => pipeline::emit_log(app, &project_id, &phase, &format!("⚠ horizon niet bepaald: {}", e)),
+            Err(e) => pipeline::emit_log(app, &project_id, &phase, &format!("⚠ could not determine horizon: {}", e)),
         }
     }
     let state_str = match &result {
@@ -199,29 +199,29 @@ fn run_phase<R: tauri::Runtime>(
     match phase {
         "frames" => {
             let count = pipeline::run_frames_phase(app, &resolver, project, job)?;
-            Ok(format!("{} frames geselecteerd", count))
+            Ok(format!("{} frames selected", count))
         }
         "colmap" => {
             if project.phase_status.frames != PhaseState::Done {
                 return Err(anyhow::anyhow!(
-                    "fase 'frames' is nog niet voltooid — draai die eerst"
+                    "phase 'frames' is not done yet — run it first"
                 ));
             }
             let stats = pipeline::run_colmap_phase(app, &resolver, project, job)?;
             Ok(format!(
-                "COLMAP klaar: {} images, {} cameras, {} 3D points",
+                "COLMAP done: {} images, {} cameras, {} 3D points",
                 stats.images_registered, stats.cameras, stats.points3d
             ))
         }
         "brush" => {
             if project.phase_status.colmap != PhaseState::Done {
                 return Err(anyhow::anyhow!(
-                    "fase 'colmap' is nog niet voltooid — draai die eerst"
+                    "phase 'colmap' is not done yet — run it first"
                 ));
             }
             let stats = pipeline::run_brush_phase(app, &resolver, project, job)?;
             Ok(format!(
-                "Brush klaar: {} steps, {} checkpoint-exports{}",
+                "Brush done: {} steps, {} checkpoint exports{}",
                 stats.steps,
                 stats.exports,
                 stats
@@ -231,7 +231,7 @@ fn run_phase<R: tauri::Runtime>(
                     .unwrap_or_default()
             ))
         }
-        other => Err(anyhow::anyhow!("onbekende fase: {}", other)),
+        other => Err(anyhow::anyhow!("unknown phase: {}", other)),
     }
 }
 
@@ -257,7 +257,7 @@ pub fn cancel_pipeline(state: State<AppState>, project_id: String) -> Result<(),
         job.cancel();
         Ok(())
     } else {
-        Err(format!("geen actieve job voor project {}", project_id))
+        Err(format!("no active job for project {}", project_id))
     }
 }
 
@@ -292,8 +292,8 @@ pub fn export_splat(state: State<AppState>, project_id: String, dest: String) ->
     drop(store);
 
     let src = latest_export(&project.dir)
-        .ok_or_else(|| "geen export-*.ply gevonden — draai eerst de brush fase".to_string())?;
-    std::fs::copy(&src, &dest).map_err(|e| format!("kopiëren faalde: {}", e))?;
+        .ok_or_else(|| "no export-*.ply found — run the brush phase first".to_string())?;
+    std::fs::copy(&src, &dest).map_err(|e| format!("copy failed: {}", e))?;
     Ok(dest)
 }
 

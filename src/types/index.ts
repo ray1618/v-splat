@@ -80,9 +80,9 @@ export interface CheckpointEvent {
 }
 
 export const PRESET_LABELS: Record<Preset, string> = {
-  snel: "Snel (~70 frames, 5k steps)",
-  gebalanceerd: "Gebalanceerd (~140 frames, 15k steps)",
-  detail: "Detail (~240 frames, 30k steps)",
+  snel: "Fast (~70 frames, 5k steps)",
+  gebalanceerd: "Balanced (~140 frames, 15k steps)",
+  detail: "Detailed (~240 frames, 30k steps)",
 };
 
 export const PRESET_PARAMS: Record<

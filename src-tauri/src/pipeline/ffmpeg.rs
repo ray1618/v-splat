@@ -28,7 +28,7 @@ pub struct FramePreset {
 pub fn probe_video(resolver: &BinaryResolver, video_path: &Path) -> anyhow::Result<VideoInfo> {
     let ffprobe = resolver
         .resolve("ffprobe")
-        .ok_or_else(|| anyhow::anyhow!("ffprobe niet gevonden in PATH"))?;
+        .ok_or_else(|| anyhow::anyhow!("ffprobe not found in PATH"))?;
 
     let output = Command::new(&ffprobe)
         .args([
@@ -69,7 +69,7 @@ pub fn probe_video(resolver: &BinaryResolver, video_path: &Path) -> anyhow::Resu
         .streams
         .iter()
         .find(|s| s.codec_type.as_deref() == Some("video"))
-        .ok_or_else(|| anyhow::anyhow!("geen video-stream gevonden"))?;
+        .ok_or_else(|| anyhow::anyhow!("no video stream found"))?;
 
     let duration = probe
         .format
@@ -157,7 +157,7 @@ pub fn select_sharp_frames(
     cancel: &dyn Fn() -> bool,
 ) -> anyhow::Result<usize> {
     if candidates.is_empty() {
-        anyhow::bail!("geen kandidaat-frames om uit te kiezen");
+        anyhow::bail!("no candidate frames to choose from");
     }
     std::fs::create_dir_all(frames_dir)?;
 
@@ -168,7 +168,7 @@ pub fn select_sharp_frames(
     let mut selected = 0usize;
     for bucket in 0..target_frames {
         if cancel() {
-            log("selectie geannuleerd");
+            log("selection cancelled");
             break;
         }
         let start = bucket * bucket_size;
@@ -186,13 +186,13 @@ pub fn select_sharp_frames(
         selected += 1;
         if selected % 10 == 0 || selected == target_frames {
             log(&format!(
-                "frame {:04} gekozen (bucket {}-{}, scherpte {:.1})",
+                "frame {:04} selected (bucket {}-{}, sharpness {:.1})",
                 selected, start, end - 1, score
             ));
         }
     }
 
-    log(&format!("{} scherpe frames geselecteerd → {}", selected, frames_dir.display()));
+    log(&format!("{} sharp frames selected → {}", selected, frames_dir.display()));
     Ok(selected)
 }
 

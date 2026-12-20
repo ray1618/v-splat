@@ -14,9 +14,9 @@ export interface Progress {
 }
 
 const PHASE_LABEL: Record<string, string> = {
-  frames: "1/3 Frames uit video halen",
-  colmap: "2/3 Camera poses berekenen (COLMAP)",
-  brush: "3/3 Splat trainen (Brush)",
+  frames: "1/3 Extracting frames from video",
+  colmap: "2/3 Computing camera poses (COLMAP)",
+  brush: "3/3 Training splat (Brush)",
 };
 
 interface Props {
@@ -52,11 +52,11 @@ export function ProgressOverlay({ progress, preset }: Props) {
       {showSteps && (
         <div class="progress-detail">
           {progress.step
-            ? `Checkpoint stap ${progress.step.toLocaleString("nl-NL")} / ${total.toLocaleString("nl-NL")}`
-            : `Wachten op eerste checkpoint (elke ${PRESET_PARAMS[preset].exportEvery.toLocaleString("nl-NL")} steps)…`}
+            ? `Checkpoint step ${progress.step.toLocaleString("en-US")} / ${total.toLocaleString("en-US")}`
+            : `Waiting for first checkpoint (every ${PRESET_PARAMS[preset].exportEvery.toLocaleString("en-US")} steps)…`}
         </div>
       )}
-      <div class="progress-detail">Bezig: {formatDuration(elapsed)}</div>
+      <div class="progress-detail">Running for: {formatDuration(elapsed)}</div>
       {pct !== null && (
         <div class="progress-bar">
           <div class="progress-bar-fill" style={{ width: `${pct}%` }} />

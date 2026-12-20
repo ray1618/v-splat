@@ -62,7 +62,7 @@ pub fn ply_vertex_count(path: &Path) -> anyhow::Result<usize> {
             return Ok(rest.trim().parse()?);
         }
     }
-    anyhow::bail!("geen 'element vertex' in PLY header van {}", path.display())
+    anyhow::bail!("no 'element vertex' in PLY header of {}", path.display())
 }
 
 fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
@@ -135,7 +135,7 @@ where
 
     if !model_dir.join("images.txt").exists() && !model_dir.join("images.bin").exists() {
         anyhow::bail!(
-            "geen COLMAP model in {} — draai eerst fase 'colmap'",
+            "no COLMAP model in {} — run phase 'colmap' first",
             model_dir.display()
         );
     }
@@ -143,10 +143,10 @@ where
 
     let brush = resolver
         .resolve("brush")
-        .ok_or_else(|| anyhow::anyhow!("brush niet gevonden in PATH (~/.local/bin/brush)"))?;
+        .ok_or_else(|| anyhow::anyhow!("brush not found in PATH (~/.local/bin/brush)"))?;
 
     log(&format!(
-        "brush: {} steps, export elke {} steps → {}",
+        "brush: {} steps, export every {} steps → {}",
         total_steps,
         export_every,
         exports_dir.display()
@@ -180,7 +180,7 @@ where
 
     let status = status?;
     if !status.success() || job.is_cancelled() {
-        anyhow::bail!("brush faalde (exit {:?})", status.code());
+        anyhow::bail!("brush failed (exit {:?})", status.code());
     }
 
     // Final.ply = kopie van recentste export
@@ -191,9 +191,9 @@ where
         let dest = exports_dir.join("final.ply");
         std::fs::copy(last, &dest)?;
         final_ply = Some(dest.display().to_string());
-        log(&format!("final.ply aangemaakt ({} exports totaal)", exports));
+        log(&format!("final.ply created ({} exports total)", exports));
     } else {
-        log("waarschuwing: brush leverde geen .ply exports op");
+        log("warning: brush produced no .ply exports");
     }
 
     Ok(BrushStats {

@@ -37,7 +37,9 @@ const DEFAULT_BG = "#1a1a1f";
 
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const viewportWrapRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<PlayCanvasViewer | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<Project | null>(null);
@@ -135,6 +137,47 @@ export function App() {
     viewerRef.current?.setInvertY(invertY);
   }, [invertY]);
 
+  // Fullscreen: sync knop met fullscreenchange; F togglet, Esc sluit (native + fallback)
+  const toggleFullscreen = () => {
+    const el = viewportWrapRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      el.requestFullscreen().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    const onFsChange = () =>
+      setIsFullscreen(document.fullscreenElement != null);
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
+      const k = e.key.toLowerCase();
+      if (k === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (e.key === "Escape" && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
   const handleSelect = (p: Project) => {
     setSelected(p);
     setOrientation(p.orientation);
@@ -215,10 +258,10 @@ export function App() {
       const h = await api.estimateHorizon(selected.id);
       handleOrientationChange({ x: h.x, y: h.y, z: h.z });
       const how =
-        h.method === "camera-cirkel"
-          ? "vlak van de camerabaan"
-          : "gemiddelde camera-stand";
-      setHorizonInfo(`Waterpas gezet via ${how} (${h.images} camera's)`);
+        h.method === "camera-plane"
+          ? "camera path plane"
+          : "average camera orientation";
+      setHorizonInfo(`Leveled via ${how} (${h.images} cameras)`);
       debugLog(
         `auto horizon ${selected.id}: (${h.x}, ${h.y}, ${h.z}) via ${h.method}`,
       );
@@ -335,9 +378,9 @@ export function App() {
     if (!dest) return;
     try {
       const path = await api.exportSplat(selected.id, dest);
-      alert(`Geëxporteerd naar:\n${path}`);
+      alert(`Exported to:\n${path}`);
     } catch (err) {
-      alert(`Export faalde: ${err}`);
+      alert(`Export failed: ${err}`);
     }
   };
 
@@ -347,7 +390,7 @@ export function App() {
     if (path) {
       await revealItemInDir(path).catch(console.error);
     } else {
-      alert("Nog geen export beschikbaar — draai eerst de brush fase.");
+      alert("No export available yet — run the brush phase first.");
     }
   };
 
@@ -390,7 +433,7 @@ export function App() {
               if (selectedIdRef.current === fresh.id) {
                 setSelected(fresh);
                 setOrientation(fresh.orientation);
-                setHorizonInfo("Horizon automatisch gezet na COLMAP");
+                setHorizonInfo("Horizon set automatically after COLMAP");
               }
             })
             .catch((err) =>
@@ -419,8 +462,8 @@ export function App() {
 
         if (e.state === "running") setRunError(null);
         if (e.state === "failed")
-          setRunError(e.detail ?? `fase ${e.phase} gefaald`);
-        if (e.state === "cancelled") setRunError(`fase ${e.phase} geannuleerd`);
+          setRunError(e.detail ?? `phase ${e.phase} failed`);
+        if (e.state === "cancelled") setRunError(`phase ${e.phase} cancelled`);
 
         // Auto-chain: frames → colmap → brush (alleen voor auto-gestarte projecten)
         if (autoChainRef.current.has(e.project_id)) {
@@ -523,14 +566,14 @@ export function App() {
       <main class="main-area">
         {runError && (
           <div class="run-error" onClick={() => setRunError(null)}>
-            ⚠ {runError} — klik om te sluiten
+            ⚠ {runError} — click to dismiss
           </div>
         )}
-        <div class="viewport-wrap">
+        <div class="viewport-wrap" ref={viewportWrapRef}>
           <canvas ref={canvasRef} class="viewport" />
           {stats && (
             <div class="stats-overlay">
-              {stats.splatCount.toLocaleString("nl-NL")} splats · {stats.fps}{" "}
+              {stats.splatCount.toLocaleString("en-US")} splats · {stats.fps}{" "}
               FPS
             </div>
           )}
@@ -539,27 +582,34 @@ export function App() {
           )}
           {viewerError && (
             <div class="viewer-error" onClick={() => setViewerError(null)}>
-              ⚠ {viewerError} — klik om te sluiten
+              ⚠ {viewerError} — click to dismiss
             </div>
           )}
           <button
             class="settings-btn"
             onClick={() => setShowSettings(true)}
-            title="Instellingen"
+            title="Settings"
           >
             ⚙
+          </button>
+          <button
+            class="fullscreen-btn"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (F)"}
+          >
+            {isFullscreen ? "✕" : "⛶"}
           </button>
           {selected && (
             <div
               class="preset-badge"
               title={
                 selected.used_preset
-                  ? `Splat gemaakt met: ${PRESET_LABELS[selected.used_preset]}${
+                  ? `Splat made with: ${PRESET_LABELS[selected.used_preset]}${
                       selected.used_preset !== selected.preset
-                        ? `\nGeselecteerd: ${PRESET_LABELS[selected.preset]} (nog niet gedraaid)`
+                        ? `\nSelected: ${PRESET_LABELS[selected.preset]} (not run yet)`
                         : ""
                     }`
-                  : `Preset geselecteerd: ${PRESET_LABELS[selected.preset]} (nog geen splat gemaakt)`
+                  : `Preset selected: ${PRESET_LABELS[selected.preset]} (no splat made yet)`
               }
             >
               {selected.used_preset
@@ -568,8 +618,8 @@ export function App() {
               {selected.used_preset &&
                 selected.used_preset !== selected.preset && (
                   <div class="preset-badge-warn">
-                    Geselecteerd: {PRESET_LABELS[selected.preset].split(" ")[0]}{" "}
-                    — nog niet gedraaid
+                    Selected: {PRESET_LABELS[selected.preset].split(" ")[0]} —
+                    not run yet
                   </div>
                 )}
             </div>
@@ -582,8 +632,8 @@ export function App() {
                 onClick={() => setCameraMode(m.id)}
                 title={
                   m.id === "fly"
-                    ? "WASD/arrows bewegen, Q/E omhoog/omlaag, muisdrag kijkt"
-                    : "Muisdrag draait, scroll zoomt"
+                    ? "WASD/arrows to move, Q/E up/down, mouse-drag to look"
+                    : "Drag to orbit, scroll to zoom"
                 }
               >
                 {m.label}

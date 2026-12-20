@@ -19,7 +19,7 @@ pub struct HorizonEstimate {
     pub z: f64,
     /// Geschatte up-richting in COLMAP/splat-coördinaten.
     pub up: V3,
-    /// "camera-cirkel" (vlak-fit) of "camera-up" (gemiddelde).
+    /// "camera-plane" (vlak-fit) of "camera-up" (gemiddelde).
     pub method: String,
     pub images: usize,
 }
@@ -184,7 +184,7 @@ pub fn estimate_up(poses: &[CameraPose]) -> Option<(V3, &'static str)> {
                 }
                 // Alleen gebruiken als het vlak klopt met hoe de camera's rechtop stonden (< ~37°)
                 if dot(normal, avg) > 0.8 {
-                    return Some((normal, "camera-cirkel"));
+                    return Some((normal, "camera-plane"));
                 }
             }
         }
@@ -231,11 +231,11 @@ pub fn quat_to_euler_deg(q: [f64; 4]) -> V3 {
 pub fn estimate_horizon(model_dir: &Path) -> anyhow::Result<HorizonEstimate> {
     let images_txt = model_dir.join("images.txt");
     if !images_txt.exists() {
-        anyhow::bail!("geen camera-poses gevonden ({}) — draai eerst fase 'colmap'", images_txt.display());
+        anyhow::bail!("no camera poses found ({}) — run phase 'colmap' first", images_txt.display());
     }
     let poses = parse_poses(&images_txt)?;
     let (up, method) = estimate_up(&poses)
-        .ok_or_else(|| anyhow::anyhow!("te weinig camera-poses ({}) om de horizon te bepalen", poses.len()))?;
+        .ok_or_else(|| anyhow::anyhow!("too few camera poses ({}) to determine the horizon", poses.len()))?;
     let e = quat_to_euler_deg(quat_up_to_y(up));
     let round1 = |v: f64| {
         let r = (v * 10.0).round() / 10.0;
@@ -336,7 +336,7 @@ mod tests {
         let world_up = normalize([0.2, 0.9, -0.4]).unwrap();
         let poses = ring_poses(world_up, 36, 3.0);
         let (up, method) = estimate_up(&poses).unwrap();
-        assert_eq!(method, "camera-cirkel");
+        assert_eq!(method, "camera-plane");
         assert!(dot(up, world_up) > 0.999, "up {:?} vs {:?}", up, world_up);
     }
 

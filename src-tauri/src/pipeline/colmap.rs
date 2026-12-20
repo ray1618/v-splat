@@ -80,18 +80,18 @@ where
 
     let n_frames = count_frames(&frames_dir)?;
     if n_frames == 0 {
-        anyhow::bail!("geen frames in {} — draai eerst fase 'frames'", frames_dir.display());
+        anyhow::bail!("no frames in {} — run phase 'frames' first", frames_dir.display());
     }
-    log(&format!("{} frames gevonden in {}", n_frames, frames_dir.display()));
+    log(&format!("{} frames found in {}", n_frames, frames_dir.display()));
 
     std::fs::create_dir_all(&colmap_dir)?;
     std::fs::create_dir_all(&sparse_dir)?;
     ensure_images_link(&colmap_dir, &frames_dir)?;
-    log("images symlink → frames/ aangemaakt");
+    log("images symlink → frames/ created");
 
     let colmap = resolver
         .resolve("colmap")
-        .ok_or_else(|| anyhow::anyhow!("colmap niet gevonden in PATH"))?;
+        .ok_or_else(|| anyhow::anyhow!("colmap not found in PATH"))?;
 
     log(&format!(
         "COLMAP params: matcher={}, mapper={}",
@@ -117,7 +117,7 @@ where
         .arg("--database_path").arg(&db);
     let status = run_process(&mut cmd, job, { let l = log_arc.clone(); move |line: &str| l(line) })?;
     if !status.success() || job.is_cancelled() {
-        anyhow::bail!("{} faalde (exit {:?})", params.matcher, status.code());
+        anyhow::bail!("{} failed (exit {:?})", params.matcher, status.code());
     }
 
     // 3. Mapping
@@ -129,7 +129,7 @@ where
         .arg("--output_path").arg(&sparse_dir);
     let status = run_process(&mut cmd, job, { let l = log_arc.clone(); move |line: &str| l(line) })?;
     if !status.success() || job.is_cancelled() {
-        anyhow::bail!("{} faalde (exit {:?})", params.mapper, status.code());
+        anyhow::bail!("{} failed (exit {:?})", params.mapper, status.code());
     }
 
     // 3b. Horizon: richt het model rechtop (camera's gefilmd in staande stand → zwaartekracht = −up).
@@ -149,13 +149,13 @@ where
                 for f in ["cameras.txt", "images.txt", "points3D.txt", "frames.txt", "rigs.txt"] {
                     let _ = std::fs::remove_file(model_dir.join(f));
                 }
-                log("model rechtop gezet (IMAGE-ORIENTATION)");
+                log("model leveled (IMAGE-ORIENTATION)");
             }
-            Ok(s) => log(&format!("⚠ orientation_aligner faalde (exit {:?}) — model blijft zoals het is", s.code())),
-            Err(e) => log(&format!("⚠ orientation_aligner niet uitgevoerd: {}", e)),
+            Ok(s) => log(&format!("⚠ orientation_aligner failed (exit {:?}) — model unchanged", s.code())),
+            Err(e) => log(&format!("⚠ orientation_aligner not run: {}", e)),
         }
         if job.is_cancelled() {
-            anyhow::bail!("geannuleerd tijdens orientation_aligner");
+            anyhow::bail!("cancelled during orientation_aligner");
         }
     }
 
@@ -177,19 +177,19 @@ where
     let images_txt = model_dir.join("images.txt");
     if !images_txt.exists() {
         anyhow::bail!(
-            "mapping leverde geen model op in {} — controleer of er genoeg overlap is tussen frames",
+            "mapping produced no model in {} — check that frames have enough overlap",
             model_dir.display()
         );
     }
     let stats = parse_model_stats(&model_dir)?;
     log(&format!(
-        "COLMAP klaar: {} images geregistreerd, {} camera(s), {} 3D points → {}",
+        "COLMAP done: {} images registered, {} camera(s), {} 3D points → {}",
         stats.images_registered, stats.cameras, stats.points3d, model_dir.display()
     ));
 
     if stats.images_registered < 2 {
         anyhow::bail!(
-            "slechts {} image(s) geregistreerd — niet genoeg voor een 3D reconstructie",
+            "only {} image(s) registered — not enough for a 3D reconstruction",
             stats.images_registered
         );
     }

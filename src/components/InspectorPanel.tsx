@@ -39,7 +39,7 @@ export function InspectorPanel({
 }: Props) {
   const slider = (axis: keyof Orientation) => (
     <label class="slider-row">
-      <span>Rotatie {axis.toUpperCase()}</span>
+      <span>Rotation {axis.toUpperCase()}</span>
       <input
         type="range"
         min={-180}
@@ -62,7 +62,7 @@ export function InspectorPanel({
       <h3>Inspector</h3>
 
       <section>
-        <h4>Oriëntatie</h4>
+        <h4>Orientation</h4>
         {slider("x")}
         {slider("y")}
         {slider("z")}
@@ -72,8 +72,8 @@ export function InspectorPanel({
           disabled={!canAutoHorizon}
           title={
             canAutoHorizon
-              ? "Zet de splat waterpas op basis van de camera-standen uit COLMAP"
-              : "Beschikbaar zodra fase 2 (COLMAP) klaar is"
+              ? "Level the splat based on the camera poses from COLMAP"
+              : "Available once phase 2 (COLMAP) is done"
           }
         >
           🧭 Auto horizon
@@ -82,9 +82,9 @@ export function InspectorPanel({
       </section>
 
       <section>
-        <h4>Weergave</h4>
+        <h4>View</h4>
         <label class="color-row">
-          <span>Achtergrond</span>
+          <span>Background</span>
           <input
             type="color"
             value={background}
@@ -96,12 +96,12 @@ export function InspectorPanel({
         <button
           class="btn small"
           onClick={onSaveCamera}
-          title="Huidige camera-positie opslaan als startpositie van dit project"
+          title="Save the current camera position as this project's start position"
         >
-          📷 Startpositie opslaan
+          📷 Save start position
         </button>
         <button class="btn small" onClick={onResetCamera}>
-          {hasSavedCamera ? "Terug naar startpositie" : "Reset camera"}
+          {hasSavedCamera ? "Back to start position" : "Reset camera"}
         </button>
         <label class="checkbox-row">
           <input
@@ -111,7 +111,7 @@ export function InspectorPanel({
               onInvertYChange((e.target as HTMLInputElement).checked)
             }
           />
-          <span>invert muis Y (omhoog = omlaag kijken)</span>
+          <span>invert mouse Y</span>
         </label>
         {stats && (
           <div class="stats">
@@ -124,10 +124,10 @@ export function InspectorPanel({
       <section>
         <h4>Export</h4>
         <button class="btn primary" onClick={onExport}>
-          Exporteer .ply…
+          Export .ply…
         </button>
         <button class="btn small" onClick={onRevealExport}>
-          Toon recentste export in Finder
+          Show latest export in Finder
         </button>
       </section>
     </div>

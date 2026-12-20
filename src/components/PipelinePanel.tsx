@@ -18,16 +18,16 @@ interface Props {
 }
 
 const PHASES = [
-  { key: "frames", label: "1. Frames extractie (ffmpeg)" },
+  { key: "frames", label: "1. Frame extraction (ffmpeg)" },
   { key: "colmap", label: "2. Camera poses (COLMAP)" },
   { key: "brush", label: "3. Splat training (Brush)" },
 ];
 
 const STATE_BADGE: Record<string, string> = {
-  todo: "⏳ Todo",
+  todo: "⏳ To do",
   running: "▶ Running",
-  done: "✅ Klaar",
-  failed: "❌ Mislukt",
+  done: "✅ Done",
+  failed: "❌ Failed",
 };
 
 /** Som van de durations van alle fases met een afgeronde timing. */
@@ -71,7 +71,7 @@ export function PipelinePanel({
   if (!projectId || !phaseStatus) {
     return (
       <div class="pipeline-panel empty-panel">
-        <p>Selecteer een project om de pipeline te starten</p>
+        <p>Select a project to start the pipeline</p>
       </div>
     );
   }
@@ -114,13 +114,13 @@ export function PipelinePanel({
                 disabled={state === "running"}
                 onClick={() => onRunPhase(phase.key)}
               >
-                {state === "done" ? "Opnieuw" : "Start"}
+                {state === "done" ? "Re-run" : "Start"}
               </button>
             </div>
           );
         })}
         <div class="phase-row">
-          <span class="phase-label">Totaal (laatste run)</span>
+          <span class="phase-label">Total (last run)</span>
           <span class="badge total">{totalDuration(phaseTiming)}</span>
           <button
             class="btn small primary"
@@ -132,25 +132,25 @@ export function PipelinePanel({
             onClick={() => {
               if (
                 window.confirm(
-                  "Alles opnieuw draaien met de huidige preset?\n\nframes/, colmap/ en exports/ worden geleegd en alle fases starten opnieuw (frames → colmap → brush).",
+                  "Re-run everything with the current preset?\n\nframes/, colmap/ and exports/ will be cleared and all phases restart (frames → colmap → brush).",
                 )
               ) {
                 onRerunAll();
               }
             }}
-            title="Draai frames → colmap → brush opnieuw (output wordt gewist)"
+            title="Re-run frames → colmap → brush (output will be cleared)"
           >
-            🔄 Alles opnieuw
+            🔄 Run all
           </button>
         </div>
         <button class="btn danger" onClick={onCancel}>
-          Annuleren
+          Cancel
         </button>
       </div>
 
       <div class="log-window" ref={logRef}>
         {logs.length === 0 ? (
-          <p class="log-empty">Log output verschijnt hier…</p>
+          <p class="log-empty">Log output appears here…</p>
         ) : (
           logs.map((l, i) => (
             <div class="log-line" key={i}>

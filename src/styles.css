@@ -365,6 +365,34 @@ body {
   background: var(--bg-hover);
 }
 
+.fullscreen-btn {
+  position: absolute;
+  bottom: 12px;
+  right: 56px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+  cursor: pointer;
+  z-index: 10;
+}
+
+.fullscreen-btn:hover {
+  background: var(--bg-hover);
+}
+
+.viewport-wrap:fullscreen {
+  background: #000;
+}
+
+.viewport-wrap:fullscreen .viewport {
+  width: 100%;
+  height: 100%;
+}
+
 /* ── Pipeline panel ── */
 .pipeline-panel {
   background: var(--bg-panel);

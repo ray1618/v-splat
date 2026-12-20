@@ -119,7 +119,7 @@ where
         if job.is_cancelled() {
             let _ = child.kill();
             let _ = child.wait();
-            anyhow::bail!("proces geannuleerd door gebruiker");
+            anyhow::bail!("process cancelled by user");
         }
         match child.try_wait()? {
             Some(status) => return Ok(status),
@@ -174,14 +174,14 @@ pub fn run_frames_phase<R: Runtime>(
     let video_path = project
         .source_video
         .as_ref()
-        .ok_or_else(|| anyhow::anyhow!("project heeft geen bronvideo"))?;
+        .ok_or_else(|| anyhow::anyhow!("project has no source video"))?;
 
     let preset = project.preset.frame_params();
 
     // Oude frames opruimen (herrun → geen mix van oude en nieuwe frames)
     clear_dir(&frames_dir)?;
     let _ = std::fs::remove_dir_all(&tmp_dir);
-    emit_log(app, &project.id, phase, "frames/ geleegd vóór nieuwe run");
+    emit_log(app, &project.id, phase, "cleared frames/ before new run");
 
     // 1. Probe
     let info = ffmpeg::probe_video(resolver, Path::new(video_path))?;
@@ -199,7 +199,7 @@ pub fn run_frames_phase<R: Runtime>(
     std::fs::create_dir_all(&tmp_dir)?;
     let ffmpeg = resolver
         .resolve("ffmpeg")
-        .ok_or_else(|| anyhow::anyhow!("ffmpeg niet gevonden"))?;
+        .ok_or_else(|| anyhow::anyhow!("ffmpeg not found"))?;
     let mut cmd = ffmpeg::build_extract_command(
         &ffmpeg,
         Path::new(video_path),
@@ -209,10 +209,10 @@ pub fn run_frames_phase<R: Runtime>(
     );
     let status = run_streaming(app, &project.id, phase, &mut cmd, job)?;
     if !status.success() {
-        anyhow::bail!("ffmpeg extractie exit code {:?}", status.code());
+        anyhow::bail!("ffmpeg extraction exit code {:?}", status.code());
     }
     if job.is_cancelled() {
-        anyhow::bail!("geannuleerd tijdens extractie");
+        anyhow::bail!("cancelled during extraction");
     }
 
     // 3. Sharpness-selectie
@@ -221,7 +221,7 @@ pub fn run_frames_phase<R: Runtime>(
         app,
         &project.id,
         phase,
-        &format!("{} kandidaat-frames, selecteer scherpste…", candidates.len()),
+        &format!("{} candidate frames, selecting sharpest…", candidates.len()),
     );
 
     let job_clone = job.clone();
@@ -252,7 +252,7 @@ pub fn run_colmap_phase<R: Runtime>(
     // Oude COLMAP-output opruimen (herrun → geen stale sparse models)
     let colmap_dir = Path::new(&dir).join("colmap");
     clear_dir(&colmap_dir)?;
-    emit_log(&app, &project_id, "colmap", "colmap/ geleegd vóór nieuwe run");
+    emit_log(&app, &project_id, "colmap", "cleared colmap/ before new run");
 
     colmap::run_colmap(resolver, Path::new(&dir), params, move |line| {
         emit_log(&app, &project_id, "colmap", line);
@@ -277,7 +277,7 @@ pub fn run_brush_phase<R: Runtime>(
     // Oude exports opruimen (herrun → final.ply/checkpoints zijn van de nieuwe run)
     let exports_dir = Path::new(&dir).join("exports");
     clear_dir(&exports_dir)?;
-    emit_log(&app_log, &pid_log, "brush", "exports/ geleegd vóór nieuwe run");
+    emit_log(&app_log, &pid_log, "brush", "cleared exports/ before new run");
 
     brush::run_brush(
         resolver,

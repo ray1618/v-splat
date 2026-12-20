@@ -80,7 +80,7 @@ export function Sidebar({
         </h2>
         <span
           class="build-stamp"
-          title="App-versie en build tijd van de geladen JS"
+          title="App version and build time of the loaded JS"
         >
           v{version ?? "?"} · build {__BUILD_TIME__.slice(11, 19)}
         </span>
@@ -88,10 +88,10 @@ export function Sidebar({
 
       <div class="sidebar-actions">
         <button class="btn primary" onClick={() => setShowNew(!showNew)}>
-          + Nieuw project
+          + New project
         </button>
         <button class="btn" onClick={onOpenSplat}>
-          Open losse splat
+          Open splat file
         </button>
       </div>
 
@@ -99,7 +99,7 @@ export function Sidebar({
         <div class="new-project-form">
           <input
             type="text"
-            placeholder="Projectnaam *"
+            placeholder="Project name *"
             value={newName}
             onInput={(e) => {
               setNewName((e.target as HTMLInputElement).value);
@@ -107,11 +107,11 @@ export function Sidebar({
             }}
           />
           {!newName.trim() && (
-            <span class="form-hint">Vul eerst een projectnaam in</span>
+            <span class="form-hint">Enter a project name first</span>
           )}
           {createError && <div class="form-error">⚠ {createError}</div>}
           <button type="button" class="btn" onClick={handlePickVideo}>
-            📁 {newVideo ? "Video wijzigen…" : "Kies video…"}
+            📁 {newVideo ? "Change video…" : "Choose video…"}
           </button>
           {newVideo && (
             <div class="video-path" title={newVideo}>
@@ -127,7 +127,7 @@ export function Sidebar({
           )}
           <input
             type="text"
-            placeholder="…of plak pad naar video (optioneel)"
+            placeholder="…or paste video path (optional)"
             value={newVideo ?? ""}
             onInput={(e) =>
               setNewVideo((e.target as HTMLInputElement).value || null)
@@ -148,7 +148,7 @@ export function Sidebar({
             onClick={handleCreate}
             disabled={!newName.trim() || creating}
           >
-            {creating ? "Aanmaken…" : "Aanmaken"}
+            {creating ? "Creating…" : "Create"}
           </button>
         </div>
       )}
@@ -162,7 +162,8 @@ export function Sidebar({
           >
             <span class="project-name">{p.name}</span>
             <span class="project-meta">
-              {p.preset} · {new Date(p.created_at).toLocaleDateString("nl-NL")}
+              {PRESET_LABELS[p.preset].split(" ")[0]} ·{" "}
+              {new Date(p.created_at).toLocaleDateString("en-US")}
             </span>
             <button
               class="btn small danger"
@@ -175,7 +176,7 @@ export function Sidebar({
             </button>
           </li>
         ))}
-        {projects.length === 0 && <li class="empty">Nog geen projecten</li>}
+        {projects.length === 0 && <li class="empty">No projects yet</li>}
       </ul>
     </aside>
   );
