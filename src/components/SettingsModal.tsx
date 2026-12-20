@@ -1,11 +1,14 @@
 // Tool-status (preflight), pad-overrides, projectmap
 
 import type { Settings, ToolInfo } from "../types";
+import { THEMES, THEME_NAMES, type ThemeName } from "../themes";
 
 interface Props {
   open: boolean;
   tools: ToolInfo[];
   settings: Settings | null;
+  theme: ThemeName;
+  onThemeChange: (t: ThemeName) => void;
   onClose: () => void;
   onSave: (s: Settings) => void;
 }
@@ -14,6 +17,8 @@ export function SettingsModal({
   open,
   tools,
   settings,
+  theme,
+  onThemeChange,
   onClose,
   onSave,
 }: Props) {
@@ -23,6 +28,27 @@ export function SettingsModal({
     <div class="modal-backdrop" onClick={onClose}>
       <div class="modal" onClick={(e) => e.stopPropagation()}>
         <h3>Settings & Preflight</h3>
+
+        <section>
+          <h4>Appearance</h4>
+          <label>
+            Theme:
+            <select
+              value={theme}
+              onChange={(e) =>
+                onThemeChange(
+                  (e.target as HTMLSelectElement).value as ThemeName,
+                )
+              }
+            >
+              {THEME_NAMES.map((t) => (
+                <option key={t} value={t}>
+                  {THEMES[t].label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
 
         <section>
           <h4>Detected tools</h4>

@@ -11,6 +11,13 @@ import { Sidebar } from "./components/Sidebar";
 import { PipelinePanel } from "./components/PipelinePanel";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { SettingsModal } from "./components/SettingsModal";
+import {
+  THEMES,
+  THEME_NAMES,
+  applyTheme,
+  getTheme,
+  type ThemeName,
+} from "./themes";
 import { ProgressOverlay, type Progress } from "./components/ProgressOverlay";
 import { FrameBrowser } from "./components/FrameBrowser";
 import { PlayCanvasViewer } from "./viewer/PlayCanvasViewer";
@@ -52,6 +59,13 @@ export function App() {
   const [tools, setTools] = useState<ToolInfo[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [theme, setTheme] = useState<ThemeName>(getTheme());
+
+  // Thema bij opstarten toepassen (inline vars + data-theme)
+  useEffect(() => {
+    applyTheme(theme);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [stats, setStats] = useState<{
     splatCount: number;
     fps: number;
@@ -762,6 +776,12 @@ export function App() {
 
       <SettingsModal
         open={showSettings}
+        theme={theme}
+        onThemeChange={(t) => {
+          setTheme(t);
+          applyTheme(t);
+          debugLog(`theme → ${t}`);
+        }}
         tools={tools}
         settings={settings}
         onClose={() => setShowSettings(false)}
