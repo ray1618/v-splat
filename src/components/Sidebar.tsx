@@ -31,6 +31,7 @@ interface Props {
   ) => Promise<void>;
   onDelete: (id: string) => void;
   onOpenSplat: () => void;
+  onOpenSettings: () => void;
   createError: string | null;
   onClearError: () => void;
 }
@@ -43,6 +44,7 @@ export function Sidebar({
   onCreate,
   onDelete,
   onOpenSplat,
+  onOpenSettings,
   createError,
   onClearError,
 }: Props) {
@@ -180,6 +182,12 @@ export function Sidebar({
         ))}
         {projects.length === 0 && <li class="empty">No projects yet</li>}
       </ul>
+
+      <div class="sidebar-footer">
+        <button class="btn" onClick={onOpenSettings} title="Settings (⌘,)">
+          ⚙ Settings
+        </button>
+      </div>
     </aside>
   );
 }

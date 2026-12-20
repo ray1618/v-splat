@@ -47,7 +47,7 @@ body {
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .sidebar-header {
@@ -133,6 +133,14 @@ body {
 .project-list {
   list-style: none;
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sidebar-footer {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .project-list li {
@@ -194,20 +202,6 @@ body {
   width: 100%;
   height: 100%;
   display: block;
-}
-
-.settings-btn {
-  position: absolute;
-  bottom: 12px;
-  right: 12px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 8px;
-  width: 36px;
-  height: 36px;
-  font-size: 18px;
-  cursor: pointer;
 }
 
 .run-error {
@@ -507,14 +501,10 @@ body {
   z-index: 10;
 }
 
-.settings-btn:hover {
-  background: var(--bg-hover);
-}
-
 .fullscreen-btn {
   position: absolute;
   bottom: 12px;
-  right: 56px;
+  right: 12px;
   background: var(--bg-panel);
   border: 1px solid var(--border);
   color: var(--text);

@@ -172,6 +172,12 @@ export function App() {
     const onFsChange = () =>
       setIsFullscreen(document.fullscreenElement != null);
     const onKey = (e: KeyboardEvent) => {
+      // Cmd+, = settings togglen (werkt ook in invoervelden)
+      if (e.metaKey && e.key === ",") {
+        e.preventDefault();
+        setShowSettings((v) => !v);
+        return;
+      }
       const t = e.target as HTMLElement | null;
       if (
         t &&
@@ -630,6 +636,7 @@ export function App() {
         onCreate={handleCreate}
         onDelete={handleDelete}
         onOpenSplat={handleOpenSplat}
+        onOpenSettings={() => setShowSettings(true)}
         createError={createError}
         onClearError={() => setCreateError(null)}
       />
@@ -667,15 +674,6 @@ export function App() {
             <div class="viewer-error" onClick={() => setViewerError(null)}>
               ⚠ {viewerError} — click to dismiss
             </div>
-          )}
-          {!browser && (
-            <button
-              class="settings-btn"
-              onClick={() => setShowSettings(true)}
-              title="Settings"
-            >
-              ⚙
-            </button>
           )}
           {!browser && (
             <button
