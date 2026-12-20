@@ -12,6 +12,7 @@ import { PipelinePanel } from "./components/PipelinePanel";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { SettingsModal } from "./components/SettingsModal";
 import { ProgressOverlay, type Progress } from "./components/ProgressOverlay";
+import { FrameBrowser } from "./components/FrameBrowser";
 import { PlayCanvasViewer } from "./viewer/PlayCanvasViewer";
 import { CAMERA_MODES, type CameraModeName } from "./viewer/cameraControllers";
 import {
@@ -40,6 +41,11 @@ export function App() {
   const viewportWrapRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<PlayCanvasViewer | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  /** Frame-browser modus: null = 3D-viewer, anders index in de frame-lijst. */
+  const [browser, setBrowser] = useState<{
+    frames: string[];
+    index: number;
+  } | null>(null);
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<Project | null>(null);
@@ -178,10 +184,61 @@ export function App() {
     };
   }, []);
 
+  // Frame-browser: ←/→ bladeren, Esc sluit (alleen als browser open en niet in input)
+  useEffect(() => {
+    if (!browser) return;
+    viewerRef.current?.setInputEnabled(false);
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setBrowser((b) =>
+          b
+            ? { ...b, index: (b.index - 1 + b.frames.length) % b.frames.length }
+            : b,
+        );
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setBrowser((b) =>
+          b ? { ...b, index: (b.index + 1) % b.frames.length } : b,
+        );
+      } else if (e.key === "Escape" && !document.fullscreenElement) {
+        setBrowser(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      viewerRef.current?.setInputEnabled(true);
+    };
+  }, [browser != null]);
+
+  /** Open de frame-browser voor het geselecteerde project (als er frames zijn). */
+  const handleShowFrames = async () => {
+    if (!selected) return;
+    try {
+      const frames = await api.listFrames(selected.id);
+      if (frames.length > 0) setBrowser({ frames, index: 0 });
+    } catch (e) {
+      debugLog(`list_frames faalde: ${e}`);
+      setRunError(String(e));
+    }
+  };
+
   const handleSelect = (p: Project) => {
     setSelected(p);
     setOrientation(p.orientation);
     setHorizonInfo(null);
+    setBrowser(null); // frame-browser sluit bij projectwissel
     // Herstel opgeslagen camera-startpositie (anders default)
     if (p.camera) viewerRef.current?.applyCameraState(p.camera);
     else viewerRef.current?.resetCamera();
@@ -570,36 +627,52 @@ export function App() {
           </div>
         )}
         <div class="viewport-wrap" ref={viewportWrapRef}>
-          <canvas ref={canvasRef} class="viewport" />
-          {stats && (
+          <div class={browser ? "viewport-canvas hidden" : "viewport-canvas"}>
+            <canvas ref={canvasRef} class="viewport" />
+          </div>
+          {browser && (
+            <FrameBrowser
+              frames={browser.frames}
+              index={browser.index}
+              onIndexChange={(i) =>
+                setBrowser((b) => (b ? { ...b, index: i } : b))
+              }
+              onClose={() => setBrowser(null)}
+            />
+          )}
+          {!browser && stats && (
             <div class="stats-overlay">
               {stats.splatCount.toLocaleString("en-US")} splats · {stats.fps}{" "}
               FPS
             </div>
           )}
-          {progress && progress.projectId === selected?.id && (
+          {!browser && progress && progress.projectId === selected?.id && (
             <ProgressOverlay progress={progress} preset={selected.preset} />
           )}
-          {viewerError && (
+          {!browser && viewerError && (
             <div class="viewer-error" onClick={() => setViewerError(null)}>
               ⚠ {viewerError} — click to dismiss
             </div>
           )}
-          <button
-            class="settings-btn"
-            onClick={() => setShowSettings(true)}
-            title="Settings"
-          >
-            ⚙
-          </button>
-          <button
-            class="fullscreen-btn"
-            onClick={toggleFullscreen}
-            title={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (F)"}
-          >
-            {isFullscreen ? "✕" : "⛶"}
-          </button>
-          {selected && (
+          {!browser && (
+            <button
+              class="settings-btn"
+              onClick={() => setShowSettings(true)}
+              title="Settings"
+            >
+              ⚙
+            </button>
+          )}
+          {!browser && (
+            <button
+              class="fullscreen-btn"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (F)"}
+            >
+              {isFullscreen ? "✕" : "⛶"}
+            </button>
+          )}
+          {!browser && selected && (
             <div
               class="preset-badge"
               title={
@@ -624,22 +697,24 @@ export function App() {
                 )}
             </div>
           )}
-          <div class="camera-mode-toggle">
-            {CAMERA_MODES.map((m) => (
-              <button
-                key={m.id}
-                class={cameraMode === m.id ? "btn small active" : "btn small"}
-                onClick={() => setCameraMode(m.id)}
-                title={
-                  m.id === "fly"
-                    ? "WASD/arrows to move, Q/E up/down, mouse-drag to look"
-                    : "Drag to orbit, scroll to zoom"
-                }
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
+          {!browser && (
+            <div class="camera-mode-toggle">
+              {CAMERA_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  class={cameraMode === m.id ? "btn small active" : "btn small"}
+                  onClick={() => setCameraMode(m.id)}
+                  title={
+                    m.id === "fly"
+                      ? "WASD/arrows to move, Q/E up/down, mouse-drag to look"
+                      : "Drag to orbit, scroll to zoom"
+                  }
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <PipelinePanel
@@ -662,10 +737,12 @@ export function App() {
                 dir: selected.dir,
                 source_video: selected.source_video,
                 size_bytes: selected.size_bytes,
+                frame_count: selected.frame_count,
                 created_at: selected.created_at,
               }
             : null
         }
+        onShowFrames={handleShowFrames}
         orientation={orientation}
         onOrientationChange={handleOrientationChange}
         stats={stats}

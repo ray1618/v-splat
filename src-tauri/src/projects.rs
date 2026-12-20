@@ -24,6 +24,9 @@ pub struct Project {
     /// Schijfgebruik van de projectmap in bytes (berekend bij load/list, niet betrouwbaar in json).
     #[serde(default)]
     pub size_bytes: u64,
+    /// Aantal geëxtraheerde frames (jpg) — 0 als fase 1 nog niet draaide.
+    #[serde(default)]
+    pub frame_count: usize,
     pub dir: String,
 }
 
@@ -150,6 +153,17 @@ impl Default for Orientation {
     }
 }
 
+/// Aantal .jpg bestanden in een directory (0 als de map niet bestaat).
+pub fn count_jpg(dir: &Path) -> usize {
+    std::fs::read_dir(dir)
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .filter(|e| e.path().extension().map_or(false, |x| x == "jpg"))
+                .count()
+        })
+        .unwrap_or(0)
+}
+
 /// Totale grootte (bytes) van een directory, recursief.
 pub fn dir_size_bytes(dir: &Path) -> u64 {
     let mut total = 0u64;
@@ -213,6 +227,7 @@ impl ProjectStore {
             used_preset: None,
             phase_timing: PhaseTimingMap::default(),
             size_bytes: 0,
+            frame_count: 0,
             dir: dir.display().to_string(),
         };
         self.save(&project)?;
@@ -229,6 +244,7 @@ impl ProjectStore {
         let data = std::fs::read_to_string(self.json_path(id))?;
         let mut p: Project = serde_json::from_str(&data)?;
         p.size_bytes = dir_size_bytes(Path::new(&p.dir));
+        p.frame_count = count_jpg(&Path::new(&p.dir).join("frames"));
         Ok(p)
     }
 
@@ -244,6 +260,7 @@ impl ProjectStore {
                 if let Ok(data) = std::fs::read_to_string(&json) {
                     if let Ok(mut p) = serde_json::from_str::<Project>(&data) {
                         p.size_bytes = dir_size_bytes(Path::new(&p.dir));
+                        p.frame_count = count_jpg(&Path::new(&p.dir).join("frames"));
                         projects.push(p);
                     }
                 }
@@ -276,6 +293,18 @@ mod tests {
         assert_eq!(loaded.preset, Preset::Gebalanceerd);
         assert!(loaded.camera.is_none());
         store.delete(&p.id).unwrap();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn count_jpg_telt_alleen_jpg() {
+        let tmp = std::env::temp_dir().join(format!("v-splat-cjpg-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        std::fs::write(tmp.join("a.jpg"), b"x").unwrap();
+        std::fs::write(tmp.join("b.JPG"), b"x").unwrap();
+        std::fs::write(tmp.join("c.png"), b"x").unwrap();
+        assert_eq!(count_jpg(&tmp), 1); // extensie is case-sensitive "jpg"
+        assert_eq!(count_jpg(&tmp.join("nee")), 0);
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

@@ -27,7 +27,8 @@ const FLY_KEYS = new Set([
 export class FreeFlyController {
   yaw = 0;
   pitch = 0;
-  /** true = muis omhoog = pitch omlaag (inverted look). */
+  /** false = alle input (toetsen/muis) negeren, bv. tijdens de frame-browser. */
+  enabled = true;
   invertY = false;
   private keys = new Set<string>();
   private dragging = false;
@@ -48,6 +49,7 @@ export class FreeFlyController {
         return;
       }
       const k = e.key.toLowerCase();
+      if (!this.enabled) return;
       if (FLY_KEYS.has(k)) {
         this.keys.add(k);
         e.preventDefault();
@@ -65,7 +67,7 @@ export class FreeFlyController {
     });
     window.addEventListener("mouseup", () => (this.dragging = false));
     window.addEventListener("mousemove", (e) => {
-      if (!this.dragging) return;
+      if (!this.dragging || !this.enabled) return;
       const dx = e.clientX - this.lastX;
       const dy = e.clientY - this.lastY;
       this.lastX = e.clientX;

@@ -9,8 +9,10 @@ interface Props {
     dir: string;
     source_video: string | null;
     size_bytes: number;
+    frame_count: number;
     created_at: string;
   } | null;
+  onShowFrames: () => void;
   orientation: Orientation;
   onOrientationChange: (o: Orientation) => void;
   stats: ViewerStats | null;
@@ -30,6 +32,7 @@ interface Props {
 
 export function InspectorPanel({
   project,
+  onShowFrames,
   orientation,
   onOrientationChange,
   stats,
@@ -103,6 +106,18 @@ export function InspectorPanel({
               </span>
             </div>
           </div>
+          <button
+            class="btn small"
+            onClick={onShowFrames}
+            disabled={project.frame_count === 0}
+            title={
+              project.frame_count > 0
+                ? `Browse the ${project.frame_count} extracted frames in the preview (arrow keys to navigate)`
+                : "No frames yet — run phase 1 (frames) first"
+            }
+          >
+            🖼 Frames ({project.frame_count})
+          </button>
         </section>
       )}
 

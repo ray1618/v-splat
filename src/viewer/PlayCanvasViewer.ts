@@ -34,6 +34,8 @@ export class PlayCanvasViewer {
   private flySpeed = 3;
   /** true = muis omhoog/omlaag geïnverteerd (geldt voor orbit én fly). */
   private invertY = false;
+  /** false = camera-input (muis/toetsen) uit, bv. tijdens de frame-browser. */
+  private inputEnabled = true;
   /** true zodra een opgeslagen camera-positie is toegepast (dan niet auto-centeren). */
   private cameraApplied = false;
   /** Lopende "terug naar startpositie"-animatie (null = geen animatie). */
@@ -146,13 +148,14 @@ export class PlayCanvasViewer {
     let lastY = 0;
 
     canvas.addEventListener("mousedown", (e) => {
+      if (!this.inputEnabled) return;
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
     });
     window.addEventListener("mouseup", () => (dragging = false));
     window.addEventListener("mousemove", (e) => {
-      if (!dragging) return;
+      if (!dragging || !this.inputEnabled) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
@@ -167,6 +170,7 @@ export class PlayCanvasViewer {
     canvas.addEventListener(
       "wheel",
       (e) => {
+        if (!this.inputEnabled) return;
         e.preventDefault();
         this.orbitDist = Math.max(
           0.1,
@@ -302,6 +306,12 @@ export class PlayCanvasViewer {
   setInvertY(v: boolean) {
     this.invertY = v;
     this.fly.invertY = v;
+  }
+
+  /** Zet alle camera-input (orbit/fly) aan of uit (frame-browser gebruikt de pijltjestoetsen). */
+  setInputEnabled(v: boolean) {
+    this.inputEnabled = v;
+    this.fly.enabled = v;
   }
 
   /** Wissel tussen orbit en free-fly; camera-positie/richting wordt meegenomen. */

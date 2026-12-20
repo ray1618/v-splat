@@ -30,6 +30,9 @@ export const api = {
     invoke<string>("export_splat", { projectId, dest }),
   latestExportPath: (projectId: string) =>
     invoke<string | null>("latest_export_path", { projectId }),
+  /** Alle geëxtraheerde frame-paden (gesorteerd) voor de frame-browser. */
+  listFrames: (projectId: string) =>
+    invoke<string[]>("list_frames", { projectId }),
   /** Asset-protocol URL voor een lokaal bestand (voor de PlayCanvas viewer). */
   assetUrl: (path: string) => convertFileSrc(path),
   getSettings: () => invoke<Settings>("get_settings"),

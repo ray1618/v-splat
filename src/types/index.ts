@@ -54,6 +54,7 @@ export interface Project {
   used_preset: Preset | null;
   phase_timing: PhaseTimingMap;
   size_bytes: number;
+  frame_count: number;
   dir: string;
 }
 

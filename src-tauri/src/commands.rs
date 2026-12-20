@@ -305,6 +305,24 @@ pub fn latest_export_path(state: State<AppState>, project_id: String) -> Result<
     Ok(latest_export(&project.dir).map(|p| p.display().to_string()))
 }
 
+/// Gesorteerde lijst met alle geëxtraheerde frame-paden van een project (voor de frame-browser).
+#[tauri::command]
+pub fn list_frames(state: State<AppState>, project_id: String) -> Result<Vec<String>, String> {
+    let store = state.store.lock().unwrap();
+    let project = store.load(&project_id).map_err(|e| e.to_string())?;
+    let frames_dir = std::path::Path::new(&project.dir).join("frames");
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&frames_dir)
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .map(|e| e.path())
+                .filter(|p| p.extension().map_or(false, |x| x == "jpg"))
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    Ok(files.iter().map(|p| p.display().to_string()).collect())
+}
+
 #[tauri::command]
 pub fn get_settings(state: State<AppState>) -> Result<Settings, String> {
     let store = state.store.lock().unwrap();
