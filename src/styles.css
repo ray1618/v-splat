@@ -64,8 +64,8 @@ body {
 }
 
 .app-logo {
-  height: 24px;
-  width: 24px;
+  height: 102px;
+  width: auto;
   border-radius: 6px;
   object-fit: contain;
 }
@@ -196,7 +196,7 @@ body {
 
 .settings-btn {
   position: absolute;
-  top: 12px;
+  bottom: 12px;
   right: 12px;
   background: var(--bg-panel);
   border: 1px solid var(--border);
