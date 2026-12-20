@@ -76,8 +76,7 @@ export function Sidebar({
     <aside class="sidebar">
       <div class="sidebar-header">
         <h2>
-          <img src="/v-splat-logo.png" class="app-logo" alt="V" />
-          Splat
+          <img src="/v-splat-logo-txt.webp" class="app-logo" alt="V-Splat" />
         </h2>
         <span
           class="build-stamp"
