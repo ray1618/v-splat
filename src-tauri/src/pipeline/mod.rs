@@ -382,6 +382,7 @@ mod tests {
             camera: None,
             used_preset: None,
             phase_timing: PhaseTimingMap::default(),
+            size_bytes: 0,
             dir: String::new(),
         };
         phase_started(&mut p, "brush");

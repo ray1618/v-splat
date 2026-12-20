@@ -252,6 +252,32 @@ body {
   color: white;
 }
 
+.project-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.project-info > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.project-info > div > span:first-child {
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.project-info .path-cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
 .checkbox-row {
   display: flex;
   align-items: center;

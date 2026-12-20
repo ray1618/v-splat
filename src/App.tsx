@@ -655,6 +655,17 @@ export function App() {
       </main>
 
       <InspectorPanel
+        project={
+          selected
+            ? {
+                name: selected.name,
+                dir: selected.dir,
+                source_video: selected.source_video,
+                size_bytes: selected.size_bytes,
+                created_at: selected.created_at,
+              }
+            : null
+        }
         orientation={orientation}
         onOrientationChange={handleOrientationChange}
         stats={stats}

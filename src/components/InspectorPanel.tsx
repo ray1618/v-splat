@@ -1,8 +1,16 @@
 // Camera, oriëntatie-fix, stats, export
 
 import type { Orientation, ViewerStats } from "./types-local";
+import { formatBytes } from "../format";
 
 interface Props {
+  project: {
+    name: string;
+    dir: string;
+    source_video: string | null;
+    size_bytes: number;
+    created_at: string;
+  } | null;
   orientation: Orientation;
   onOrientationChange: (o: Orientation) => void;
   stats: ViewerStats | null;
@@ -21,6 +29,7 @@ interface Props {
 }
 
 export function InspectorPanel({
+  project,
   orientation,
   onOrientationChange,
   stats,
@@ -60,6 +69,42 @@ export function InspectorPanel({
   return (
     <div class="inspector-panel">
       <h3>Inspector</h3>
+
+      {project && (
+        <section>
+          <h4>Project</h4>
+          <div class="project-info">
+            <div>
+              <span>Name</span>
+              <span>{project.name}</span>
+            </div>
+            <div>
+              <span>Size</span>
+              <span>{formatBytes(project.size_bytes)}</span>
+            </div>
+            <div>
+              <span>Created</span>
+              <span>
+                {new Date(project.created_at).toLocaleDateString("en-US")}
+              </span>
+            </div>
+            <div>
+              <span>Video</span>
+              <span class="path-cell" title={project.source_video ?? ""}>
+                {project.source_video
+                  ? project.source_video.split("/").pop()
+                  : "—"}
+              </span>
+            </div>
+            <div>
+              <span>Path</span>
+              <span class="path-cell" title={project.dir}>
+                {project.dir}
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section>
         <h4>Orientation</h4>

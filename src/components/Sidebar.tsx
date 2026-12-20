@@ -4,6 +4,7 @@ import { useState } from "preact/hooks";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { Project, Preset } from "../types";
 import { PRESET_LABELS } from "../types";
+import { formatBytes } from "../format";
 
 const VIDEO_EXTENSIONS = [
   "mp4",
@@ -163,7 +164,8 @@ export function Sidebar({
             <span class="project-name">{p.name}</span>
             <span class="project-meta">
               {PRESET_LABELS[p.preset].split(" ")[0]} ·{" "}
-              {new Date(p.created_at).toLocaleDateString("en-US")}
+              {new Date(p.created_at).toLocaleDateString("en-US")} ·{" "}
+              {formatBytes(p.size_bytes)}
             </span>
             <button
               class="btn small danger"

@@ -21,6 +21,9 @@ pub struct Project {
     /// Timing per fase van de laatste run. Ontbreekt in oude project.json's.
     #[serde(default)]
     pub phase_timing: PhaseTimingMap,
+    /// Schijfgebruik van de projectmap in bytes (berekend bij load/list, niet betrouwbaar in json).
+    #[serde(default)]
+    pub size_bytes: u64,
     pub dir: String,
 }
 
@@ -147,6 +150,24 @@ impl Default for Orientation {
     }
 }
 
+/// Totale grootte (bytes) van een directory, recursief.
+pub fn dir_size_bytes(dir: &Path) -> u64 {
+    let mut total = 0u64;
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if let Ok(md) = e.metadata() {
+                if md.is_dir() {
+                    total += dir_size_bytes(&p);
+                } else {
+                    total += md.len();
+                }
+            }
+        }
+    }
+    total
+}
+
 pub struct ProjectStore {
     pub root: PathBuf,
 }
@@ -191,6 +212,7 @@ impl ProjectStore {
             camera: None,
             used_preset: None,
             phase_timing: PhaseTimingMap::default(),
+            size_bytes: 0,
             dir: dir.display().to_string(),
         };
         self.save(&project)?;
@@ -205,7 +227,9 @@ impl ProjectStore {
 
     pub fn load(&self, id: &str) -> anyhow::Result<Project> {
         let data = std::fs::read_to_string(self.json_path(id))?;
-        Ok(serde_json::from_str(&data)?)
+        let mut p: Project = serde_json::from_str(&data)?;
+        p.size_bytes = dir_size_bytes(Path::new(&p.dir));
+        Ok(p)
     }
 
     pub fn list(&self) -> anyhow::Result<Vec<Project>> {
@@ -218,7 +242,8 @@ impl ProjectStore {
             let json = entry.path().join("project.json");
             if json.exists() {
                 if let Ok(data) = std::fs::read_to_string(&json) {
-                    if let Ok(p) = serde_json::from_str::<Project>(&data) {
+                    if let Ok(mut p) = serde_json::from_str::<Project>(&data) {
+                        p.size_bytes = dir_size_bytes(Path::new(&p.dir));
                         projects.push(p);
                     }
                 }
@@ -251,6 +276,17 @@ mod tests {
         assert_eq!(loaded.preset, Preset::Gebalanceerd);
         assert!(loaded.camera.is_none());
         store.delete(&p.id).unwrap();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn dir_size_bytes_telt_recursief() {
+        let tmp = std::env::temp_dir().join(format!("v-splat-size-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(tmp.join("sub")).unwrap();
+        std::fs::write(tmp.join("a.bin"), vec![0u8; 100]).unwrap();
+        std::fs::write(tmp.join("sub/b.bin"), vec![0u8; 23]).unwrap();
+        assert_eq!(dir_size_bytes(&tmp), 123);
+        assert_eq!(dir_size_bytes(&tmp.join("bestaat-niet")), 0);
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

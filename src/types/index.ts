@@ -53,6 +53,7 @@ export interface Project {
   camera: CameraState | null;
   used_preset: Preset | null;
   phase_timing: PhaseTimingMap;
+  size_bytes: number;
   dir: string;
 }
 
