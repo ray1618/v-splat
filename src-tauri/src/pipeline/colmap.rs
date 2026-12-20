@@ -1,5 +1,6 @@
 //! Fase 2: COLMAP camera poses.
 //! feature_extractor → matcher (sequential/exhaustive) → global_mapper/mapper
+//! → model_orientation_aligner (horizon) → model_converter (TXT)
 //! Output: <project>/colmap/sparse/0/ + images-symlink voor Brush input.
 
 use serde::Serialize;
@@ -131,8 +132,34 @@ where
         anyhow::bail!("{} faalde (exit {:?})", params.mapper, status.code());
     }
 
-    // 3b. COLMAP 4.x schrijft binair (.bin) — converteer naar TXT voor stats + Brush
+    // 3b. Horizon: richt het model rechtop (camera's gefilmd in staande stand → zwaartekracht = −up).
+    //     Mislukt dit, dan gaat de pipeline gewoon door (alleen een waarschuwing).
     let model_dir = sparse_dir.join("0");
+    if model_dir.exists() {
+        log("=== model_orientation_aligner (horizon) ===");
+        let mut cmd = Command::new(&colmap);
+        cmd.arg("model_orientation_aligner")
+            .arg("--image_path").arg(&frames_dir)
+            .arg("--input_path").arg(&model_dir)
+            .arg("--output_path").arg(&model_dir)
+            .arg("--method").arg("IMAGE-ORIENTATION");
+        match run_process(&mut cmd, job, { let l = log_arc.clone(); move |line: &str| l(line) }) {
+            Ok(s) if s.success() => {
+                // Oude TXT is nu verouderd → opnieuw converteren
+                for f in ["cameras.txt", "images.txt", "points3D.txt", "frames.txt", "rigs.txt"] {
+                    let _ = std::fs::remove_file(model_dir.join(f));
+                }
+                log("model rechtop gezet (IMAGE-ORIENTATION)");
+            }
+            Ok(s) => log(&format!("⚠ orientation_aligner faalde (exit {:?}) — model blijft zoals het is", s.code())),
+            Err(e) => log(&format!("⚠ orientation_aligner niet uitgevoerd: {}", e)),
+        }
+        if job.is_cancelled() {
+            anyhow::bail!("geannuleerd tijdens orientation_aligner");
+        }
+    }
+
+    // 3c. COLMAP 4.x schrijft binair (.bin) — converteer naar TXT voor stats + Brush
     if model_dir.join("images.bin").exists() && !model_dir.join("images.txt").exists() {
         log("=== model_converter (bin → txt) ===");
         let mut cmd = Command::new(&colmap);

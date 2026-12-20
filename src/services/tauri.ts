@@ -11,6 +11,7 @@ import type {
   CheckpointEvent,
   CameraState,
   Orientation,
+  HorizonEstimate,
 } from "../types";
 
 export const api = {
@@ -35,6 +36,9 @@ export const api = {
   saveSettings: (settings: Settings) =>
     invoke<void>("save_settings", { settings }),
   autotestVideo: () => invoke<string | null>("autotest_video"),
+  /** Oriëntatie (graden) die de splat waterpas zet, geschat uit de COLMAP camera-poses. */
+  estimateHorizon: (projectId: string) =>
+    invoke<HorizonEstimate>("estimate_horizon", { projectId }),
   /** Sla camera-startpositie, oriëntatie en/of preset op in project.json. Geeft het bijgewerkte project terug. */
   saveView: (
     projectId: string,

@@ -59,6 +59,7 @@ export function App() {
   const [runError, setRunError] = useState<string | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraModeName>("orbit");
   const [invertY, setInvertY] = useState(true);
+  const [horizonInfo, setHorizonInfo] = useState<string | null>(null);
   const [version, setVersion] = useState<string | null>(null);
   // Projecten die automatisch door de hele pipeline moeten (frames→colmap→brush)
   const autoChainRef = useRef<Set<string>>(new Set());
@@ -137,6 +138,7 @@ export function App() {
   const handleSelect = (p: Project) => {
     setSelected(p);
     setOrientation(p.orientation);
+    setHorizonInfo(null);
     // Herstel opgeslagen camera-startpositie (anders default)
     if (p.camera) viewerRef.current?.applyCameraState(p.camera);
     else viewerRef.current?.resetCamera();
@@ -203,6 +205,26 @@ export function App() {
       viewerRef.current.animateToCameraState(selected.camera);
     } else {
       viewerRef.current?.resetCamera();
+    }
+  };
+
+  /** Zet de splat waterpas: oriëntatie uit de COLMAP camera-poses (wordt ook opgeslagen). */
+  const handleAutoHorizon = async () => {
+    if (!selected) return;
+    try {
+      const h = await api.estimateHorizon(selected.id);
+      handleOrientationChange({ x: h.x, y: h.y, z: h.z });
+      const how =
+        h.method === "camera-cirkel"
+          ? "vlak van de camerabaan"
+          : "gemiddelde camera-stand";
+      setHorizonInfo(`Waterpas gezet via ${how} (${h.images} camera's)`);
+      debugLog(
+        `auto horizon ${selected.id}: (${h.x}, ${h.y}, ${h.z}) via ${h.method}`,
+      );
+    } catch (e) {
+      setHorizonInfo(null);
+      setRunError(String(e));
     }
   };
 
@@ -356,6 +378,25 @@ export function App() {
             : p;
         setSelected((prev) => (prev ? update(prev) : prev));
         setProjects((prev) => prev.map(update));
+
+        // Na COLMAP heeft de backend de horizon (oriëntatie) automatisch gezet → herladen
+        if (e.phase === "colmap" && e.state === "done") {
+          api
+            .openProject(e.project_id)
+            .then((fresh) => {
+              setProjects((prev) =>
+                prev.map((p) => (p.id === fresh.id ? fresh : p)),
+              );
+              if (selectedIdRef.current === fresh.id) {
+                setSelected(fresh);
+                setOrientation(fresh.orientation);
+                setHorizonInfo("Horizon automatisch gezet na COLMAP");
+              }
+            })
+            .catch((err) =>
+              debugLog(`project herladen na colmap faalde: ${err}`),
+            );
+        }
 
         const chained = autoChainRef.current.has(e.project_id);
         if (e.state === "running") {
@@ -574,6 +615,9 @@ export function App() {
         hasSavedCamera={selected?.camera != null}
         invertY={invertY}
         onInvertYChange={setInvertY}
+        onAutoHorizon={handleAutoHorizon}
+        canAutoHorizon={selected?.phase_status.colmap === "done"}
+        horizonInfo={horizonInfo}
         background={background}
         onBackgroundChange={setBackground}
       />

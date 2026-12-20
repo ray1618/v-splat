@@ -136,6 +136,25 @@ pub fn run_pipeline_phase_impl<R: tauri::Runtime>(
     if phase == "brush" && result.is_ok() {
         project.used_preset = Some(project.preset);
     }
+    // Na COLMAP: nieuw assenstelsel → oriëntatie automatisch waterpas zetten (horizon)
+    if phase == "colmap" && result.is_ok() {
+        let model_dir = std::path::Path::new(&project.dir).join("colmap/sparse/0");
+        match pipeline::horizon::estimate_horizon(&model_dir) {
+            Ok(h) => {
+                project.orientation = Orientation { x: h.x as f32, y: h.y as f32, z: h.z as f32 };
+                pipeline::emit_log(
+                    app,
+                    &project_id,
+                    &phase,
+                    &format!(
+                        "🧭 horizon automatisch gezet ({}): oriëntatie ({}, {}, {})",
+                        h.method, h.x, h.y, h.z
+                    ),
+                );
+            }
+            Err(e) => pipeline::emit_log(app, &project_id, &phase, &format!("⚠ horizon niet bepaald: {}", e)),
+        }
+    }
     let state_str = match &result {
         Ok(_) => PhaseState::Done,
         Err(e) if job.is_cancelled() => PhaseState::Todo,
@@ -214,6 +233,21 @@ fn run_phase<R: tauri::Runtime>(
         }
         other => Err(anyhow::anyhow!("onbekende fase: {}", other)),
     }
+}
+
+/// Bereken de oriëntatie die de splat waterpas zet (uit de COLMAP camera-poses).
+/// Slaat niets op — de frontend zet de sliders en persisteert via save_view.
+#[tauri::command]
+pub fn estimate_horizon(
+    state: State<AppState>,
+    project_id: String,
+) -> Result<pipeline::horizon::HorizonEstimate, String> {
+    let dir = {
+        let store = state.store.lock().unwrap();
+        store.load(&project_id).map_err(|e| e.to_string())?.dir
+    };
+    let model_dir = std::path::Path::new(&dir).join("colmap/sparse/0");
+    pipeline::horizon::estimate_horizon(&model_dir).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

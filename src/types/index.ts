@@ -33,6 +33,15 @@ export interface CameraState {
   target: [number, number, number];
 }
 
+export interface HorizonEstimate {
+  x: number;
+  y: number;
+  z: number;
+  up: [number, number, number];
+  method: string;
+  images: number;
+}
+
 export interface Project {
   id: string;
   name: string;

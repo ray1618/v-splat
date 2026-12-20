@@ -34,6 +34,7 @@ pub fn run() {
             commands::delete_project,
             commands::open_project,
             commands::save_view,
+            commands::estimate_horizon,
             commands::run_pipeline_phase,
             commands::cancel_pipeline,
             commands::load_splat_file,

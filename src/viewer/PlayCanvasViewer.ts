@@ -222,14 +222,25 @@ export class PlayCanvasViewer {
       asset: asset,
       castShadows: false,
     });
-    entity.setEulerAngles(
+
+    // Pivot op het midden van de splat: oriëntatie draait de splat om zijn eigen
+    // middelpunt (niet om 0,0,0), zodat het orbit-focuspunt op het object blijft.
+    const aabb = (
+      asset.resource as unknown as { aabb?: pc.BoundingBox } | undefined
+    )?.aabb;
+    const center = aabb ? aabb.center.clone() : new pc.Vec3();
+    const pivot = new pc.Entity("splat-pivot");
+    pivot.setPosition(center);
+    entity.setLocalPosition(-center.x, -center.y, -center.z);
+    pivot.addChild(entity);
+    pivot.setEulerAngles(
       this.orientation.x,
       this.orientation.y,
       this.orientation.z,
     );
-    this.app.root.addChild(entity);
+    this.app.root.addChild(pivot);
 
-    this.splatEntity = entity;
+    this.splatEntity = pivot;
     this.splatAsset = asset;
 
     // Auto-center alleen als er geen opgeslagen camera-positie is toegepast
@@ -276,6 +287,8 @@ export class PlayCanvasViewer {
 
   setOrientation(x: number, y: number, z: number) {
     this.orientation = { x, y, z };
+    // splatEntity is de pivot op het midden van de splat → draait om zijn eigen middelpunt;
+    // de camera blijft volledig los van de oriëntatie.
     if (this.splatEntity) {
       this.splatEntity.setEulerAngles(x, y, z);
     }

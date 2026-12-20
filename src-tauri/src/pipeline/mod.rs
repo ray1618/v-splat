@@ -3,6 +3,7 @@
 pub mod brush;
 pub mod colmap;
 pub mod ffmpeg;
+pub mod horizon;
 
 use serde::Serialize;
 use std::io::{BufRead, BufReader};

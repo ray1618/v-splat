@@ -13,6 +13,9 @@ interface Props {
   hasSavedCamera: boolean;
   invertY: boolean;
   onInvertYChange: (v: boolean) => void;
+  onAutoHorizon: () => void;
+  canAutoHorizon: boolean;
+  horizonInfo: string | null;
   background: string;
   onBackgroundChange: (hex: string) => void;
 }
@@ -28,6 +31,9 @@ export function InspectorPanel({
   hasSavedCamera,
   invertY,
   onInvertYChange,
+  onAutoHorizon,
+  canAutoHorizon,
+  horizonInfo,
   background,
   onBackgroundChange,
 }: Props) {
@@ -38,6 +44,7 @@ export function InspectorPanel({
         type="range"
         min={-180}
         max={180}
+        step={0.1}
         value={orientation[axis]}
         onInput={(e) =>
           onOrientationChange({
@@ -59,6 +66,19 @@ export function InspectorPanel({
         {slider("x")}
         {slider("y")}
         {slider("z")}
+        <button
+          class="btn small"
+          onClick={onAutoHorizon}
+          disabled={!canAutoHorizon}
+          title={
+            canAutoHorizon
+              ? "Zet de splat waterpas op basis van de camera-standen uit COLMAP"
+              : "Beschikbaar zodra fase 2 (COLMAP) klaar is"
+          }
+        >
+          🧭 Auto horizon
+        </button>
+        {horizonInfo && <span class="form-hint">{horizonInfo}</span>}
       </section>
 
       <section>
