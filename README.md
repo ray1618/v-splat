@@ -1,27 +1,29 @@
 # V-Splat
 
-Lokale macOS (Apple Silicon) desktop-app om **video's om te zetten in 3D Gaussian Splats** en ze direct in een interactieve 3D-viewport te bekijken en bij te sturen.
+Local macOS (Apple Silicon) desktop app to **convert videos into 3D Gaussian Splats** and view and adjust them directly in an interactive 3D viewport.
 
 ![stack](https://img.shields.io/badge/stack-Tauri%20v2%20%2B%20Rust%20%2B%20Preact%20%2B%20PlayCanvas-blue)
 
 ## Features
 
-- **Video → scherpe frames** — `ffmpeg` extractie + Laplacian-scherpte-selectie per tijdvenster (anti-motion-blur)
-- **Camera poses** — COLMAP `feature_extractor` → matcher → `global_mapper`/`mapper`
-- **Splat training** — Brush (Metal-native, headless) met **live checkpoints** die direct in de viewer verschijnen zonder camera-reset
-- **PlayCanvas 3D-viewer** — Orbit + Free-fly (WASD + muis) camera, oriëntatie-correctie (X/Y/Z), achtergrondkleur, live stats overlay (splat count · FPS)
-- **Presets** — Snel (~70 frames, 5k steps) · Gebalanceerd (~140 frames, 15k steps) · Detail (~240 frames, 30k steps)
-- **Projectbeheer** — projectmap in `~/Movies/V-Splat/<id>/`, fases individually (her)startbaar, annuleren op elk moment
-- **Export** — `.ply` opslaan + "Toon in Finder"
+- **Video → sharp frames** — `ffmpeg` extraction + Laplacian sharpness selection per time bucket (anti-motion-blur)
+- **Camera poses** — COLMAP `feature_extractor` → matcher → `global_mapper`/`mapper`, plus automatic horizon alignment (`model_orientation_aligner`)
+- **Splat training** — Brush (Metal-native, headless) with **live checkpoints** that appear in the viewer without a camera reset
+- **PlayCanvas 3D viewer** — Orbit + Free-fly (WASD + mouse) camera, orientation correction (X/Y/Z), background color, live stats overlay (splat count · FPS), fullscreen (F / ⛶)
+- **Presets** — Fast (~70 frames, 5k steps) · Balanced (~140 frames, 15k steps) · Detailed (~240 frames, 30k steps)
+- **Project management** — project folder in `~/Movies/V-Splat/<id>/`, phases individually (re)startable, cancel at any time, disk usage per project
+- **Frame browser** — browse extracted frames in the preview (arrow keys + thumbnail timeline)
+- **Export** — save `.ply` + "Show in Finder"
+- **Themes** — Dark/Light (Settings), **Help** in English via ⌘?
 
-## Vereisten
+## Requirements
 
-- macOS op Apple Silicon + Xcode Command Line Tools
+- macOS on Apple Silicon + Xcode Command Line Tools
 - `brew install ffmpeg colmap`
-- **Brush**: prebuilt Apple Silicon binary van [ArthurBrussee/brush releases](https://github.com/ArthurBrussee/brush/releases) → plak als `~/.local/bin/brush`
-- Node.js 20+ en Rust (stable)
+- **Brush**: prebuilt Apple Silicon binary from [ArthurBrussee/brush releases](https://github.com/ArthurBrussee/brush/releases) → place as `~/.local/bin/brush`
+- Node.js 20+ and Rust (stable)
 
-## Installatie & run
+## Install & run
 
 ```bash
 npm install
@@ -29,33 +31,33 @@ npm run tauri:dev      # development (vite + tauri)
 npm run tauri:build    # release build (.app / .dmg)
 ```
 
-Bij opstarten checkt de ⚙ preflight welke tools gevonden zijn (versie + pad).
+At startup the ⚙ preflight checks which tools are found (version + path). Settings open with **⌘,** or the ⚙ button bottom-left.
 
-## Gebruik
+## Usage
 
-1. **+ Nieuw project** — naam, pad naar video, preset
-2. Draai de fases in het onderste paneel: **Frames → COLMAP → Brush** (live logs onderin)
-3. Tijdens Brush verschijnen checkpoints live in de 3D-viewport
-4. **Open losse splat** — laad een bestaand `.ply`/`.splat`/`.spz`/`.sog`
-5. Inspector rechts: oriëntatie-sliders, stats, **Exporteer .ply**
+1. **+ New project** — name, video path, preset (the pipeline starts automatically)
+2. Run the phases in the bottom panel: **Frames → COLMAP → Brush** (live logs at the bottom), or **🔄 Run all**
+3. During Brush, checkpoints appear live in the 3D viewport
+4. **Open splat file** — load an existing `.ply`/`.splat`/`.spz`/`.sog`
+5. Inspector on the right: orientation sliders, auto horizon, stats, **Export .ply**, **🖼 Frames**
 
-**Help:** in de app via **⌘?** (of ❓ Help linksonder) — sneltoetsen, presets, viewer-bediening, export en troubleshooting.
+**Help:** in the app via **⌘?** (or the ? button bottom-left) — shortcuts, presets, viewer controls, export and troubleshooting.
 
-## Projectstructuur
+## Project structure
 
 ```
 v-splat/
 ├── src/                  # Preact + TypeScript frontend
-│   ├── App.tsx           # studio-layout (sidebar | viewport | inspector)
-│   ├── components/       # Sidebar, PipelinePanel, InspectorPanel, SettingsModal
+│   ├── App.tsx           # studio layout (sidebar | viewport | inspector)
+│   ├── components/       # Sidebar, PipelinePanel, InspectorPanel, SettingsModal, HelpModal, FrameBrowser
 │   ├── viewer/           # PlayCanvasViewer (gsplat), cameraControllers (orbit/fly)
 │   └── services/tauri.ts # typed invoke() + event wrappers
 ├── src-tauri/            # Rust backend (Tauri v2)
 │   └── src/
-│       ├── pipeline/     # ffmpeg.rs · colmap.rs · brush.rs · mod.rs (orchestratie, cancel, events)
+│       ├── pipeline/     # ffmpeg.rs · colmap.rs · brush.rs · horizon.rs · mod.rs (orchestration, cancel, events)
 │       ├── projects.rs     # project CRUD + project.json
 │       ├── binary_resolver.rs  # tool lookup (PATH, homebrew, overrides)
-│       ├── sharpness.rs    # Laplacian-variantie frame scoring
+│       ├── sharpness.rs    # Laplacian-variance frame scoring
 │       └── commands.rs     # Tauri commands
 ├── src-tauri/examples/   # e2e tests (cargo run --example ...)
 └── test-assets/          # test_splat.ply (binary PLY, 800 splats)
@@ -64,9 +66,9 @@ v-splat/
 ## Pipeline
 
 ```
-video ──► ffmpeg extract ──► sharpness bucket-selectie ──► frames/
-                                                            │
-final.ply ◄── Brush training (checkpoints live) ◄── COLMAP sparse/0
+video ──► ffmpeg extract ──► sharpness bucket selection ──► frames/
+                                                             │
+final.ply ◄── Brush training (live checkpoints) ◄── COLMAP sparse/0
    ▲                                                          ▲
    └────────────── colmap/images symlink ─────────────────────┘
 ```
@@ -76,16 +78,19 @@ Per project (in `~/Movies/V-Splat/<id>/`): `project.json`, `frames/`, `colmap/` 
 ## Tests
 
 ```bash
+npx vitest run                       # frontend unit tests
 cd src-tauri
-cargo test                            # 14 unit tests
-cargo run --example test_frames       # fase 1 e2e: video → 70 scherpe frames
-cargo run --example test_colmap       # fase 2 e2e: 40 frames → COLMAP model
-cargo run --example test_brush        # fase 3 e2e: COLMAP → Brush → final.ply
-cargo run --example test_pipeline     # VOLLEDIGE pipeline e2e: video → splat
+cargo test                           # backend unit tests
+cargo run --example test_frames       # phase 1 e2e: video → 70 sharp frames
+cargo run --example test_colmap       # phase 2 e2e: 40 frames → COLMAP model
+cargo run --example test_brush        # phase 3 e2e: COLMAP → Brush → final.ply
+cargo run --example test_pipeline     # FULL pipeline e2e: video → splat
 ```
 
-## Let op
+See `AGENTS.md` for the rule that every feature comes with a test and the full suite must be green before committing.
 
-- PlayCanvas' PLY parser accepteert **alleen `binary_little_endian`** PLY (geen ascii)
-- COLMAP 4.x schrijft binair (`*.bin`) — V-Splat runt automatisch `model_converter` naar TXT
-- De Homebrew COLMAP build is CPU-only; bundle adjustment draait op CPU
+## Notes
+
+- PlayCanvas' PLY parser accepts **only `binary_little_endian`** PLY (no ascii)
+- COLMAP 4.x writes binary (`*.bin`) — V-Splat automatically runs `model_converter` to TXT
+- The Homebrew COLMAP build is CPU-only; bundle adjustment runs on CPU, so the Detailed preset can take a long time
