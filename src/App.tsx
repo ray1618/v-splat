@@ -42,6 +42,7 @@ import type {
   ToolInfo,
 } from "./types";
 import { PRESET_LABELS } from "./types";
+import { resetCameraTitle } from "./viewportButtons";
 
 const DEFAULT_BG = "#1a1a1f";
 
@@ -715,13 +716,24 @@ export function App() {
             </div>
           )}
           {!browser && (
-            <button
-              class="fullscreen-btn"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (F)"}
-            >
-              {isFullscreen ? "✕" : "⛶"}
-            </button>
+            <div class="viewport-actions">
+              <button
+                class="viewport-btn reset-camera-btn"
+                onClick={handleResetCamera}
+                title={resetCameraTitle(selected?.camera != null)}
+              >
+                ⌂
+              </button>
+              <button
+                class="viewport-btn fullscreen-btn"
+                onClick={toggleFullscreen}
+                title={
+                  isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (F)"
+                }
+              >
+                {isFullscreen ? "✕" : "⛶"}
+              </button>
+            </div>
           )}
           {!browser && selected && (
             <div
@@ -799,9 +811,7 @@ export function App() {
         stats={stats}
         onExport={handleExport}
         onRevealExport={handleRevealExport}
-        onResetCamera={handleResetCamera}
         onSaveCamera={handleSaveCamera}
-        hasSavedCamera={selected?.camera != null}
         invertY={invertY}
         onInvertYChange={setInvertY}
         onAutoHorizon={handleAutoHorizon}
