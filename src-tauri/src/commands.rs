@@ -41,10 +41,28 @@ pub fn create_project(
     if name.trim().is_empty() {
         return Err("Project name must not be empty".to_string());
     }
-    let store = state.store.lock().unwrap();
-    store
-        .create(&name, source_video, preset)
-        .map_err(|e| format!("Could not create project in {}: {}", store.root.display(), e))
+    let project = {
+        let store = state.store.lock().unwrap();
+        store
+            .create(&name, source_video, preset)
+            .map_err(|e| format!("Could not create project in {}: {}", store.root.display(), e))?
+    };
+
+    // Thumbnail uit de bronvideo genereren op een aparte thread — mag het aanmaken nooit blokkehren.
+    if let Some(video) = &project.source_video {
+        let resolver = state.resolver.lock().unwrap().clone_resolver();
+        let video = video.clone();
+        let dest = std::path::Path::new(&project.dir).join("thumbnail.jpg");
+        std::thread::spawn(move || {
+            if let Err(e) =
+                pipeline::ffmpeg::generate_thumbnail(&resolver, std::path::Path::new(&video), &dest)
+            {
+                eprintln!("[v-splat] thumbnail generatie faalde voor {}: {}", video, e);
+            }
+        });
+    }
+
+    Ok(project)
 }
 
 #[tauri::command]
@@ -410,6 +428,11 @@ mod tests {
 
         let reloaded = state.store.lock().unwrap().load(&project.id).unwrap();
         assert_eq!(reloaded.phase_status.frames, PhaseState::Done);
+
+        // 6. Thumbnail fallback: frames-fase kopieert frame_0000.jpg → thumbnail.jpg
+        let thumb = std::path::Path::new(&project.dir).join("thumbnail.jpg");
+        assert!(thumb.is_file(), "thumbnail.jpg moet bestaan na frames-fase");
+        assert!(reloaded.thumbnail.as_deref() == Some("thumbnail.jpg"));
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

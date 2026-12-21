@@ -136,6 +136,44 @@ pub fn build_extract_command(
     cmd
 }
 
+/// Genereer een vierkante thumbnail (128×128 jpg, 2× retina voor 32px weergave)
+/// uit één frame op ~10% van de videoduur. Schrijft naar `dest`.
+pub fn generate_thumbnail(
+    resolver: &BinaryResolver,
+    video_path: &Path,
+    dest: &Path,
+) -> anyhow::Result<()> {
+    let ffmpeg = resolver
+        .resolve("ffmpeg")
+        .ok_or_else(|| anyhow::anyhow!("ffmpeg not found in PATH"))?;
+    let info = probe_video(resolver, video_path)?;
+    let seek = (info.duration * 0.1).max(0.0);
+
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+
+    let status = Command::new(&ffmpeg)
+        .arg("-y")
+        .arg("-ss")
+        .arg(format!("{:.3}", seek))
+        .arg("-i")
+        .arg(video_path)
+        .arg("-frames:v")
+        .arg("1")
+        .arg("-vf")
+        .arg("scale=128:128:force_original_aspect_ratio=increase,crop=128:128")
+        .arg("-q:v")
+        .arg("3")
+        .arg("-an")
+        .arg(dest)
+        .status()?;
+    if !status.success() {
+        anyhow::bail!("ffmpeg thumbnail extraction exit code {:?}", status.code());
+    }
+    Ok(())
+}
+
 /// Verzamel geëxtraheerde kandidaat-frames in volgorder.
 pub fn collect_candidates(tmp_dir: &Path) -> anyhow::Result<Vec<PathBuf>> {
     let mut candidates: Vec<PathBuf> = std::fs::read_dir(tmp_dir)?
@@ -245,5 +283,44 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("v-splat-ffmpeg-test2-{}", uuid::Uuid::new_v4()));
         let result = select_sharp_frames(&[], &tmp, 10, &|_| {}, &|| false);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn generate_thumbnail_maakt_128x128_jpg() {
+        // Vereist ffmpeg in PATH (zelfde aanname als de commands.rs integration test)
+        if BinaryResolver::new().resolve("ffmpeg").is_none() {
+            eprintln!("SKIP generate_thumbnail test: geen ffmpeg in PATH");
+            return;
+        }
+        let tmp = std::env::temp_dir().join(format!("v-splat-thumb-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&tmp).unwrap();
+
+        // 2s testvideo genereren
+        let video = tmp.join("test.mp4");
+        let status = Command::new("ffmpeg")
+            .args([
+                "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=10:duration=2",
+                "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast",
+            ])
+            .arg(&video)
+            .status()
+            .expect("ffmpeg moet draaien");
+        assert!(status.success());
+
+        let resolver = BinaryResolver::new();
+        let dest = tmp.join("sub").join("thumbnail.jpg"); // parent-map moet auto-aangemaakt worden
+        generate_thumbnail(&resolver, &video, &dest).unwrap();
+
+        assert!(dest.is_file());
+        assert!(std::fs::metadata(&dest).unwrap().len() > 0);
+        let img = image::open(&dest).unwrap();
+        assert_eq!(img.width(), 128);
+        assert_eq!(img.height(), 128);
+
+        // Ontbrekende video → error, geen bestand
+        let missing = tmp.join("geen.mp4");
+        assert!(generate_thumbnail(&resolver, &missing, &tmp.join("t2.jpg")).is_err());
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

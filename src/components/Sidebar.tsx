@@ -5,6 +5,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { Project, Preset } from "../types";
 import { PRESET_LABELS } from "../types";
 import { formatBytes } from "../format";
+import { thumbnailUrl } from "../thumbnail";
 
 const VIDEO_EXTENSIONS = [
   "mp4",
@@ -157,32 +158,45 @@ export function Sidebar({
       )}
 
       <ul class="project-list">
-        {projects.map((p) => (
-          <li
-            key={p.id}
-            class={selectedId === p.id ? "selected" : ""}
-            onClick={() => {
-              onSelect(p);
-            }}
-          >
-            <span class="project-name">{p.name}</span>
-            <span class="project-meta">
-              {PRESET_LABELS[p.preset].split(" ")[0]} ·{" "}
-              {new Date(p.created_at).toLocaleDateString("en-US")} ·{" "}
-              {formatBytes(p.size_bytes)}
-            </span>
-            <button
-              class="btn small danger"
-              title={`Delete "${p.name}" and all its files (source video is kept)`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onDeleteRequest(p);
-              }}
+        {projects.map((p) => {
+          const thumb = thumbnailUrl(p);
+          return (
+            <li
+              key={p.id}
+              class={selectedId === p.id ? "selected" : ""}
+              onClick={() => onSelect(p)}
             >
-              ✕
-            </button>
-          </li>
-        ))}
+              {thumb ? (
+                <img class="project-thumb" src={thumb} alt="" loading="lazy" />
+              ) : (
+                <span
+                  class="project-thumb placeholder"
+                  title="No thumbnail yet"
+                >
+                  🎬
+                </span>
+              )}
+              <div class="project-text">
+                <span class="project-name">{p.name}</span>
+                <span class="project-meta">
+                  {PRESET_LABELS[p.preset].split(" ")[0]} ·{" "}
+                  {new Date(p.created_at).toLocaleDateString("en-US")} ·{" "}
+                  {formatBytes(p.size_bytes)}
+                </span>
+              </div>
+              <button
+                class="btn small danger"
+                title={`Delete "${p.name}" and all its files (source video is kept)`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDeleteRequest(p);
+                }}
+              >
+                ✕
+              </button>
+            </li>
+          );
+        })}
         {projects.length === 0 && <li class="empty">No projects yet</li>}
       </ul>
 
