@@ -18,9 +18,7 @@ interface Props {
   stats: ViewerStats | null;
   onExport: () => void;
   onRevealExport: () => void;
-  onResetCamera: () => void;
   onSaveCamera: () => void;
-  hasSavedCamera: boolean;
   invertY: boolean;
   onInvertYChange: (v: boolean) => void;
   onAutoHorizon: () => void;
@@ -38,9 +36,7 @@ export function InspectorPanel({
   stats,
   onExport,
   onRevealExport,
-  onResetCamera,
   onSaveCamera,
-  hasSavedCamera,
   invertY,
   onInvertYChange,
   onAutoHorizon,
@@ -159,9 +155,6 @@ export function InspectorPanel({
           title="Save the current camera position as this project's start position"
         >
           📷 Save start position
-        </button>
-        <button class="btn small" onClick={onResetCamera}>
-          {hasSavedCamera ? "Back to start position" : "Reset camera"}
         </button>
         <label class="checkbox-row">
           <input
