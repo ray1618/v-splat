@@ -32,6 +32,8 @@ that turns a video into a 3D Gaussian Splat.
 - Commit messages use gitmoji. This project is under `opleiding/`, so committing and pushing
   directly to `main` is allowed.
 - Log work in `agent_log/<date-time>-<action>.md` and in the Obsidian devlog if available.
+- Every feature added, bump the version minor
+- For security patches or dependancy updates bump version patch
 
 ## Known issues / follow-ups
 
