@@ -29,7 +29,7 @@ interface Props {
     video: string | null,
     preset: Preset,
   ) => Promise<void>;
-  onDelete: (id: string) => void;
+  onDeleteRequest: (p: Project) => void;
   onOpenSplat: () => void;
   onOpenSettings: () => void;
   createError: string | null;
@@ -42,7 +42,7 @@ export function Sidebar({
   selectedId,
   onSelect,
   onCreate,
-  onDelete,
+  onDeleteRequest,
   onOpenSplat,
   onOpenSettings,
   createError,
@@ -161,7 +161,9 @@ export function Sidebar({
           <li
             key={p.id}
             class={selectedId === p.id ? "selected" : ""}
-            onClick={() => onSelect(p)}
+            onClick={() => {
+              onSelect(p);
+            }}
           >
             <span class="project-name">{p.name}</span>
             <span class="project-meta">
@@ -171,9 +173,10 @@ export function Sidebar({
             </span>
             <button
               class="btn small danger"
+              title={`Delete "${p.name}" and all its files (source video is kept)`}
               onClick={(e) => {
                 e.stopPropagation();
-                onDelete(p.id);
+                onDeleteRequest(p);
               }}
             >
               ✕

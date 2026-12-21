@@ -20,6 +20,7 @@ import {
 } from "./themes";
 import { ProgressOverlay, type Progress } from "./components/ProgressOverlay";
 import { FrameBrowser } from "./components/FrameBrowser";
+import { ConfirmDeleteModal } from "./components/ConfirmDeleteModal";
 import { PlayCanvasViewer } from "./viewer/PlayCanvasViewer";
 import { CAMERA_MODES, type CameraModeName } from "./viewer/cameraControllers";
 import {
@@ -60,6 +61,8 @@ export function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [theme, setTheme] = useState<ThemeName>(getTheme());
+  /** Project dat in de verwijder-modal staat (null = modal dicht). */
+  const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
 
   // Thema bij opstarten toepassen (inline vars + data-theme)
   useEffect(() => {
@@ -242,6 +245,16 @@ export function App() {
     };
   }, [browser != null]);
 
+  // Esc sluit de verwijder-modal
+  useEffect(() => {
+    if (!deleteTarget) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDeleteTarget(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [deleteTarget != null]);
+
   /** Open de frame-browser voor het geselecteerde project (als er frames zijn). */
   const handleShowFrames = async () => {
     if (!selected) return;
@@ -378,10 +391,17 @@ export function App() {
   const handleCreateRef = useRef(handleCreate);
   handleCreateRef.current = handleCreate;
 
-  const handleDelete = async (id: string) => {
-    await api.deleteProject(id);
-    setProjects((prev) => prev.filter((p) => p.id !== id));
-    if (selected?.id === id) setSelected(null);
+  /** Open de verwijder-modal (bevestiging); való delete gebeurt pas na Confirm. */
+  const handleDeleteRequest = (p: Project) => setDeleteTarget(p);
+
+  const handleDeleteConfirm = async () => {
+    const p = deleteTarget;
+    if (!p) return;
+    setDeleteTarget(null);
+    debugLog(`delete project ${p.name} (${p.id})`);
+    await api.deleteProject(p.id);
+    setProjects((prev) => prev.filter((x) => x.id !== p.id));
+    if (selected?.id === p.id) setSelected(null);
   };
 
   // Live checkpoint reload (fase 3 brush stuurt "checkpoint" events)
@@ -634,7 +654,7 @@ export function App() {
         selectedId={selected?.id ?? null}
         onSelect={handleSelect}
         onCreate={handleCreate}
-        onDelete={handleDelete}
+        onDeleteRequest={handleDeleteRequest}
         onOpenSplat={handleOpenSplat}
         onOpenSettings={() => setShowSettings(true)}
         createError={createError}
@@ -770,6 +790,12 @@ export function App() {
         horizonInfo={horizonInfo}
         background={background}
         onBackgroundChange={setBackground}
+      />
+
+      <ConfirmDeleteModal
+        projectName={deleteTarget?.name ?? null}
+        onConfirm={handleDeleteConfirm}
+        onCancel={() => setDeleteTarget(null)}
       />
 
       <SettingsModal

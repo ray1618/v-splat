@@ -320,6 +320,30 @@ mod tests {
     }
 
     #[test]
+    fn delete_verwijdert_map_maar_niet_bronvideo() {
+        let tmp = std::env::temp_dir().join(format!("v-splat-del-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let store = ProjectStore::new(tmp.join("projects"));
+        // nep-bronvideo buiten de projectmap (zoals ~/Downloads/...)
+        let video = tmp.join("mijn-video.mp4");
+        std::fs::write(&video, b"fake video").unwrap();
+
+        let p = store
+            .create("Te-wissen", Some(video.display().to_string()), Preset::Snel)
+            .unwrap();
+        // wat output erin
+        std::fs::write(Path::new(&p.dir).join("exports/final.ply"), b"ply").unwrap();
+        assert!(Path::new(&p.dir).exists());
+
+        store.delete(&p.id).unwrap();
+        assert!(!Path::new(&p.dir).exists(), "projectmap moet weg");
+        assert!(video.exists(), "bronvideo moet blijven staan");
+        assert_eq!(std::fs::read(&video).unwrap(), b"fake video");
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
     fn camera_state_roundtrip_en_oude_json_zonder_camera() {
         let tmp = std::env::temp_dir().join(format!("v-splat-test-{}", uuid::Uuid::new_v4()));
         let store = ProjectStore::new(tmp.clone());
