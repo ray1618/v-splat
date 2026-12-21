@@ -15,8 +15,8 @@
     "tauri:build": "tauri build"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.0.0",
-    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/api": "=2.12.5",
+    "@tauri-apps/plugin-dialog": "=2.4.2",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "playcanvas": "^2.3.0",
     "preact": "^10.24.0"
