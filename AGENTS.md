@@ -23,6 +23,7 @@ that turns a video into a 3D Gaussian Splat.
 
 - **Every new feature must come with a test** (vitest for frontend, `cargo test` for Rust).
   If a feature cannot be tested automatically, say so explicitly in the commit message.
+  Only run test if you made changes to the frontend or backend code.
 - **Before every commit and push, run the full test suite** (`npx vitest run`, `cargo test`,
   `npx tsc --noEmit`, `npm run build`) and make sure everything is green before continuing.
   Never commit or push with failing tests.
@@ -30,7 +31,7 @@ that turns a video into a 3D Gaussian Splat.
   `~/.config/opencode/AGENTS.md`.
 - Commit messages use gitmoji. This project is under `opleiding/`, so committing and pushing
   directly to `main` is allowed.
-- Log work in `agent_log/<date-time>-<action>.md` and in the Obsidian devlog (see global rules).
+- Log work in `agent_log/<date-time>-<action>.md` and in the Obsidian devlog if available.
 
 ## Known issues / follow-ups
 
