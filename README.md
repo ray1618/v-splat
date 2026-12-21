@@ -39,6 +39,8 @@ Bij opstarten checkt de ⚙ preflight welke tools gevonden zijn (versie + pad).
 4. **Open losse splat** — laad een bestaand `.ply`/`.splat`/`.spz`/`.sog`
 5. Inspector rechts: oriëntatie-sliders, stats, **Exporteer .ply**
 
+**Help:** in de app via **⌘?** (of ❓ Help linksonder) — sneltoetsen, presets, viewer-bediening, export en troubleshooting.
+
 ## Projectstructuur
 
 ```

@@ -33,6 +33,7 @@ interface Props {
   onDeleteRequest: (p: Project) => void;
   onOpenSplat: () => void;
   onOpenSettings: () => void;
+  onOpenHelp: () => void;
   createError: string | null;
   onClearError: () => void;
 }
@@ -46,6 +47,7 @@ export function Sidebar({
   onDeleteRequest,
   onOpenSplat,
   onOpenSettings,
+  onOpenHelp,
   createError,
   onClearError,
 }: Props) {
@@ -201,8 +203,15 @@ export function Sidebar({
       </ul>
 
       <div class="sidebar-footer">
-        <button class="btn" onClick={onOpenSettings} title="Settings (⌘,)">
-          ⚙ Settings
+        <button
+          class="btn icon-btn"
+          onClick={onOpenSettings}
+          title="Settings (⌘,)"
+        >
+          ⚙
+        </button>
+        <button class="btn icon-btn" onClick={onOpenHelp} title="Help (⌘?)">
+          ?
         </button>
       </div>
     </aside>

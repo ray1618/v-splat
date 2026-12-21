@@ -21,6 +21,7 @@ import {
 import { ProgressOverlay, type Progress } from "./components/ProgressOverlay";
 import { FrameBrowser } from "./components/FrameBrowser";
 import { ConfirmDeleteModal } from "./components/ConfirmDeleteModal";
+import { HelpModal } from "./components/HelpModal";
 import { PlayCanvasViewer } from "./viewer/PlayCanvasViewer";
 import { CAMERA_MODES, type CameraModeName } from "./viewer/cameraControllers";
 import {
@@ -60,6 +61,7 @@ export function App() {
   const [tools, setTools] = useState<ToolInfo[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [theme, setTheme] = useState<ThemeName>(getTheme());
   /** Project dat in de verwijder-modal staat (null = modal dicht). */
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
@@ -181,6 +183,12 @@ export function App() {
         setShowSettings((v) => !v);
         return;
       }
+      // Cmd+? = help (macOS-standaard)
+      if (e.metaKey && (e.key === "?" || (e.shiftKey && e.key === "/"))) {
+        e.preventDefault();
+        setShowHelp((v) => !v);
+        return;
+      }
       const t = e.target as HTMLElement | null;
       if (
         t &&
@@ -244,6 +252,16 @@ export function App() {
       viewerRef.current?.setInputEnabled(true);
     };
   }, [browser != null]);
+
+  // Esc sluit de help-modal
+  useEffect(() => {
+    if (!showHelp) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowHelp(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showHelp]);
 
   // Esc sluit de verwijder-modal
   useEffect(() => {
@@ -657,6 +675,7 @@ export function App() {
         onDeleteRequest={handleDeleteRequest}
         onOpenSplat={handleOpenSplat}
         onOpenSettings={() => setShowSettings(true)}
+        onOpenHelp={() => setShowHelp(true)}
         createError={createError}
         onClearError={() => setCreateError(null)}
       />
@@ -791,6 +810,8 @@ export function App() {
         background={background}
         onBackgroundChange={setBackground}
       />
+
+      <HelpModal open={showHelp} onClose={() => setShowHelp(false)} />
 
       <ConfirmDeleteModal
         projectName={deleteTarget?.name ?? null}
