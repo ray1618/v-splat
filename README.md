@@ -33,6 +33,30 @@ npm run tauri:build    # release build (.app / .dmg)
 
 At startup the ⚙ preflight checks which tools are found (version + path). Settings open with **⌘,** or the ⚙ button bottom-left.
 
+## Dependencies
+
+External tools (installed manually, see Requirements):
+
+| Tool | Install | Used for |
+|------|---------|----------|
+| ffmpeg / ffprobe | `brew install ffmpeg` | Phase 1: frame extraction |
+| colmap 4.x | `brew install colmap` | Phase 2: camera poses (CPU-only build) + horizon alignment |
+| brush | prebuilt binary → `~/.local/bin/brush` | Phase 3: splat training (Metal) |
+
+npm (installed via `npm install`, from `package.json`):
+
+| Package | Version | Used for |
+|---------|---------|----------|
+| `@tauri-apps/api` | =2.12.5 | frontend ↔ Rust bridge (pinned to match the Rust `tauri` crate) |
+| `@tauri-apps/plugin-dialog` | =2.4.2 | native file dialogs (pinned, 2.9+ needs rustc 1.94) |
+| `@tauri-apps/plugin-opener` | ^2.7.3 | reveal files in Finder |
+| `preact` | ^10.24.0 | UI framework |
+| `playcanvas` | ^2.3.0 | 3D viewer (gsplat) |
+| `vite` / `typescript` / `vitest` | devDeps | dev server, typecheck, frontend tests |
+| `@tauri-apps/cli` | devDep | `tauri dev/build` |
+
+Rust crates (fetched by cargo, from `src-tauri/Cargo.toml`): `tauri` 2 (shell + `protocol-asset`), `tauri-plugin-dialog` =2.4.0, `tauri-plugin-opener` 2, `serde`/`serde_json` (project.json), `tokio`, `anyhow`/`thiserror`, `image` + `walkdir` (sharpness scoring), `uuid`, `chrono`.
+
 ## Usage
 
 1. **+ New project** — name, video path, preset (the pipeline starts automatically)
