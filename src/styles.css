@@ -216,6 +216,20 @@ body {
   position: absolute;
   top: 8px;
   right: 8px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.15s ease,
+    visibility 0.15s;
+}
+
+/* Delete-knop alleen zichtbaar/klikbaar bij hover over de projectregel (focus-within houdt toetsenbord-toegang mogelijk) */
+.project-list li:hover .btn.small.danger,
+.project-list li:focus-within .btn.small.danger {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 /* ── Main area ── */
