@@ -233,6 +233,19 @@ pub fn run_frames_phase<R: Runtime>(
         &|| job_clone.is_cancelled(),
     )?;
 
+    // Thumbnail fallback: als bij create_project geen thumbnail is gelukt, kopieer de eerste frame.
+    let thumb = project_dir.join("thumbnail.jpg");
+    if !thumb.exists() {
+        let first = frames_dir.join("frame_0000.jpg");
+        if first.exists() {
+            if let Err(e) = std::fs::copy(&first, &thumb) {
+                emit_log(app, &project.id, phase, &format!("⚠ thumbnail kopiëren faalde: {}", e));
+            } else {
+                emit_log(app, &project.id, phase, "thumbnail.jpg gekopieerd van frame_0000.jpg");
+            }
+        }
+    }
+
     let _ = std::fs::remove_dir_all(&tmp_dir);
     Ok(count)
 }
@@ -384,6 +397,7 @@ mod tests {
             phase_timing: PhaseTimingMap::default(),
             size_bytes: 0,
             frame_count: 0,
+            thumbnail: None,
             dir: String::new(),
         };
         phase_started(&mut p, "brush");

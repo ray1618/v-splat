@@ -55,6 +55,8 @@ export interface Project {
   phase_timing: PhaseTimingMap;
   size_bytes: number;
   frame_count: number;
+  /** Relatief pad van de thumbnail binnen de projectmap ("thumbnail.jpg"), null als die niet bestaat. */
+  thumbnail: string | null;
   dir: string;
 }
 

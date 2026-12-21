@@ -27,6 +27,9 @@ pub struct Project {
     /// Aantal geëxtraheerde frames (jpg) — 0 als fase 1 nog niet draaide.
     #[serde(default)]
     pub frame_count: usize,
+    /// Relatief pad van de thumbnail binnen de projectmap ("thumbnail.jpg"), None als die niet bestaat.
+    #[serde(default)]
+    pub thumbnail: Option<String>,
     pub dir: String,
 }
 
@@ -153,6 +156,16 @@ impl Default for Orientation {
     }
 }
 
+/// Pad van de project-thumbnail als die bestaat ("thumbnail.jpg"), anders None.
+pub fn detect_thumbnail(project_dir: &Path) -> Option<String> {
+    let thumb = project_dir.join("thumbnail.jpg");
+    if thumb.is_file() {
+        Some("thumbnail.jpg".to_string())
+    } else {
+        None
+    }
+}
+
 /// Aantal .jpg bestanden in een directory (0 als de map niet bestaat).
 pub fn count_jpg(dir: &Path) -> usize {
     std::fs::read_dir(dir)
@@ -228,6 +241,7 @@ impl ProjectStore {
             phase_timing: PhaseTimingMap::default(),
             size_bytes: 0,
             frame_count: 0,
+            thumbnail: detect_thumbnail(&dir),
             dir: dir.display().to_string(),
         };
         self.save(&project)?;
@@ -245,6 +259,7 @@ impl ProjectStore {
         let mut p: Project = serde_json::from_str(&data)?;
         p.size_bytes = dir_size_bytes(Path::new(&p.dir));
         p.frame_count = count_jpg(&Path::new(&p.dir).join("frames"));
+        p.thumbnail = detect_thumbnail(Path::new(&p.dir));
         Ok(p)
     }
 
@@ -261,6 +276,7 @@ impl ProjectStore {
                     if let Ok(mut p) = serde_json::from_str::<Project>(&data) {
                         p.size_bytes = dir_size_bytes(Path::new(&p.dir));
                         p.frame_count = count_jpg(&Path::new(&p.dir).join("frames"));
+                        p.thumbnail = detect_thumbnail(Path::new(&p.dir));
                         projects.push(p);
                     }
                 }
@@ -337,7 +353,7 @@ mod tests {
         assert_eq!(cam.mode, CameraMode::Orbit);
         assert_eq!(cam.position, [1.0, 2.0, 5.0]);
 
-        // oude project.json zonder "camera" veld moet deserializen als None
+        // oude project.json zonder "camera"/"thumbnail" veld moet deserializen als None
         let old_json = r#"{
             "id": "x", "name": "oud", "source_video": null, "created_at": "2026-01-01T00:00:00Z",
             "preset": "snel",
@@ -348,8 +364,52 @@ mod tests {
         let old: Project = serde_json::from_str(old_json).unwrap();
         assert!(old.camera.is_none());
         assert!(old.used_preset.is_none());
+        assert!(old.thumbnail.is_none());
 
         store.delete(&p.id).unwrap();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn thumbnail_detectie_bij_load_en_list() {
+        let tmp = std::env::temp_dir().join(format!("v-splat-thumb-{}", uuid::Uuid::new_v4()));
+        let store = ProjectStore::new(tmp.clone());
+
+        // Zonder thumbnail.jpg → None
+        let p = store.create("GeenThumb", None, Preset::Snel).unwrap();
+        assert_eq!(store.load(&p.id).unwrap().thumbnail, None);
+        assert_eq!(store.list().unwrap().iter().find(|x| x.id == p.id).unwrap().thumbnail, None);
+
+        // Met thumbnail.jpg → Some("thumbnail.jpg") bij zowel load als list
+        std::fs::write(Path::new(&p.dir).join("thumbnail.jpg"), b"jpg").unwrap();
+        assert_eq!(store.load(&p.id).unwrap().thumbnail, Some("thumbnail.jpg".to_string()));
+        assert_eq!(
+            store.list().unwrap().iter().find(|x| x.id == p.id).unwrap().thumbnail,
+            Some("thumbnail.jpg".to_string())
+        );
+
+        // create() detecteert een bestaande thumbnail ook meteen
+        std::fs::write(Path::new(&p.dir).join("thumbnail.jpg"), b"jpg").unwrap();
+        let p2 = store.create("MetThumb", None, Preset::Snel).unwrap();
+        std::fs::write(Path::new(&p2.dir).join("thumbnail.jpg"), b"jpg").unwrap();
+        // create() checkt op het moment van aanmaken; hier apart via load:
+        assert_eq!(store.load(&p2.id).unwrap().thumbnail, Some("thumbnail.jpg".to_string()));
+
+        store.delete(&p.id).unwrap();
+        store.delete(&p2.id).unwrap();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn detect_thumbnail_alleen_bij_bestaand_bestand() {
+        let tmp = std::env::temp_dir().join(format!("v-splat-detect-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        assert_eq!(detect_thumbnail(&tmp), None);
+        std::fs::write(tmp.join("thumbnail.png"), b"x").unwrap();
+        assert_eq!(detect_thumbnail(&tmp), None);
+        std::fs::write(tmp.join("thumbnail.jpg"), b"x").unwrap();
+        assert_eq!(detect_thumbnail(&tmp), Some("thumbnail.jpg".to_string()));
+        assert_eq!(detect_thumbnail(&tmp.join("bestaat-niet")), None);
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
