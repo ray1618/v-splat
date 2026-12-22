@@ -71,6 +71,31 @@ pub fn delete_project(state: State<AppState>, id: String) -> Result<(), String> 
     store.delete(&id).map_err(|e| e.to_string())
 }
 
+/// Hernoem een project.
+#[tauri::command]
+pub fn rename_project(
+    state: State<AppState>,
+    project_id: String,
+    name: String,
+) -> Result<Project, String> {
+    let name = name.trim().to_string();
+    if name.is_empty() {
+        return Err("Project name must not be empty".to_string());
+    }
+    let store = state.store.lock().unwrap();
+    store.rename(&project_id, &name).map_err(|e| e.to_string())
+}
+
+/// Dupliceer een project (hele map kopiëren, nieuw id, naam + " (copy)").
+#[tauri::command]
+pub fn duplicate_project(
+    state: State<AppState>,
+    project_id: String,
+) -> Result<Project, String> {
+    let store = state.store.lock().unwrap();
+    store.duplicate(&project_id).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn open_project(state: State<AppState>, id: String) -> Result<Project, String> {
     let store = state.store.lock().unwrap();

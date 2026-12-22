@@ -2,7 +2,17 @@
 
 import { useState } from "preact/hooks";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { Film, FolderOpen, Settings, TriangleAlert, X } from "lucide-preact";
+import {
+  Copy,
+  EllipsisVertical,
+  Film,
+  FolderOpen,
+  Pencil,
+  Settings,
+  Trash2,
+  TriangleAlert,
+  X,
+} from "lucide-preact";
 import type { Project, Preset } from "../types";
 import { PRESET_LABELS } from "../types";
 import { formatBytes } from "../format";
@@ -32,6 +42,8 @@ interface Props {
     preset: Preset,
   ) => Promise<void>;
   onDeleteRequest: (p: Project) => void;
+  onRename: (id: string, name: string) => void;
+  onDuplicate: (id: string) => void;
   onOpenSplat: () => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
@@ -46,6 +58,8 @@ export function Sidebar({
   onSelect,
   onCreate,
   onDeleteRequest,
+  onRename,
+  onDuplicate,
   onOpenSplat,
   onOpenSettings,
   onOpenHelp,
@@ -57,6 +71,15 @@ export function Sidebar({
   const [newVideo, setNewVideo] = useState<string | null>(null);
   const [newPreset, setNewPreset] = useState<Preset>("gebalanceerd");
   const [creating, setCreating] = useState(false);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+
+  const commitRename = (id: string) => {
+    const name = renameValue.trim();
+    setRenaming(null);
+    if (name) onRename(id, name);
+  };
 
   const handleCreate = async () => {
     if (!newName.trim() || creating) return;
@@ -185,28 +208,85 @@ export function Sidebar({
                 </span>
               )}
               <div class="project-text">
-                <span class="project-name">{p.name}</span>
+                {renaming === p.id ? (
+                  <input
+                    class="rename-input"
+                    value={renameValue}
+                    autoFocus
+                    onInput={(e) =>
+                      setRenameValue((e.target as HTMLInputElement).value)
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") commitRename(p.id);
+                      if (e.key === "Escape") setRenaming(null);
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                    onBlur={() => commitRename(p.id)}
+                  />
+                ) : (
+                  <span class="project-name">{p.name}</span>
+                )}
                 <span class="project-meta">
                   {PRESET_LABELS[p.preset].split(" ")[0]} ·{" "}
                   {new Date(p.created_at).toLocaleDateString("en-US")} ·{" "}
                   {formatBytes(p.size_bytes)}
                 </span>
               </div>
-              <button
-                class="btn small danger"
-                title={`Delete "${p.name}" and all its files (source video is kept)`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDeleteRequest(p);
-                }}
-              >
-                <X size={12} />
-              </button>
+              <div class="menu-anchor">
+                <button
+                  class="btn small menu-btn"
+                  title="Project options"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuFor(menuFor === p.id ? null : p.id);
+                  }}
+                >
+                  <EllipsisVertical size={14} />
+                </button>
+                {menuFor === p.id && (
+                  <div
+                    class="project-menu"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      class="menu-item"
+                      onClick={() => {
+                        setMenuFor(null);
+                        setRenaming(p.id);
+                        setRenameValue(p.name);
+                      }}
+                    >
+                      <Pencil size={13} /> Rename
+                    </button>
+                    <button
+                      class="menu-item"
+                      onClick={() => {
+                        setMenuFor(null);
+                        onDuplicate(p.id);
+                      }}
+                    >
+                      <Copy size={13} /> Duplicate
+                    </button>
+                    <button
+                      class="menu-item danger"
+                      onClick={() => {
+                        setMenuFor(null);
+                        onDeleteRequest(p);
+                      }}
+                    >
+                      <Trash2 size={13} /> Delete
+                    </button>
+                  </div>
+                )}
+              </div>
             </li>
           );
         })}
         {projects.length === 0 && <li class="empty">No projects yet</li>}
       </ul>
+      {menuFor && (
+        <div class="menu-backdrop" onClick={() => setMenuFor(null)} />
+      )}
 
       <div class="sidebar-footer">
         <button

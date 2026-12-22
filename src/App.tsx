@@ -431,6 +431,29 @@ export function App() {
     if (selected?.id === p.id) setSelected(null);
   };
 
+  const handleRename = async (id: string, name: string) => {
+    try {
+      const updated = await api.renameProject(id, name);
+      setProjects((prev) =>
+        prev.map((p) => (p.id === updated.id ? updated : p)),
+      );
+      if (selected?.id === updated.id) setSelected(updated);
+    } catch (e) {
+      setRunError(String(e));
+    }
+  };
+
+  const handleDuplicate = async (id: string) => {
+    try {
+      const copy = await api.duplicateProject(id);
+      debugLog(`duplicate ${id} → ${copy.id} (${copy.name})`);
+      setProjects((prev) => [copy, ...prev]);
+      setSelected(copy);
+    } catch (e) {
+      setRunError(String(e));
+    }
+  };
+
   // Live checkpoint reload (fase 3 brush stuurt "checkpoint" events)
   useEffect(
     () =>
@@ -682,6 +705,8 @@ export function App() {
         onSelect={handleSelect}
         onCreate={handleCreate}
         onDeleteRequest={handleDeleteRequest}
+        onRename={handleRename}
+        onDuplicate={handleDuplicate}
         onOpenSplat={handleOpenSplat}
         onOpenSettings={() => setShowSettings(true)}
         onOpenHelp={() => setShowHelp(true)}

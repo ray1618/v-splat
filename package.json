@@ -1,7 +1,7 @@
 {
   "name": "v-splat",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Local macOS app to convert video into 3D Gaussian Splats",
   "scripts": {

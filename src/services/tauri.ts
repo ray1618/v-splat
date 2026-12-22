@@ -20,6 +20,10 @@ export const api = {
   createProject: (name: string, sourceVideo: string | null, preset: Preset) =>
     invoke<Project>("create_project", { name, sourceVideo, preset }),
   deleteProject: (id: string) => invoke<void>("delete_project", { id }),
+  renameProject: (projectId: string, name: string) =>
+    invoke<Project>("rename_project", { projectId, name }),
+  duplicateProject: (projectId: string) =>
+    invoke<Project>("duplicate_project", { projectId }),
   openProject: (id: string) => invoke<Project>("open_project", { id }),
   runPipelinePhase: (projectId: string, phase: string) =>
     invoke<void>("run_pipeline_phase", { projectId, phase }),

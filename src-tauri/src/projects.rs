@@ -293,6 +293,47 @@ impl ProjectStore {
         }
         Ok(())
     }
+
+    /// Hernoem een project (project.json wordt bijgewerkt).
+    pub fn rename(&self, id: &str, new_name: &str) -> anyhow::Result<Project> {
+        let mut p = self.load(id)?;
+        p.name = new_name.to_string();
+        self.save(&p)?;
+        Ok(p)
+    }
+
+    /// Dupliceer een project: kopieer de hele map naar een nieuw id, naam + " (copy)".
+    pub fn duplicate(&self, id: &str) -> anyhow::Result<Project> {
+        let src = self.load(id)?;
+        let new_id = uuid::Uuid::new_v4().to_string();
+        let dest = self.project_path(&new_id);
+        copy_dir_all(Path::new(&src.dir), &dest)?;
+        let mut p = src.clone();
+        p.id = new_id;
+        p.name = format!("{} (copy)", src.name);
+        p.created_at = chrono::Utc::now().to_rfc3339();
+        p.dir = dest.display().to_string();
+        p.size_bytes = dir_size_bytes(&dest);
+        p.frame_count = count_jpg(&dest.join("frames"));
+        self.save(&p)?;
+        Ok(p)
+    }
+}
+
+/// Recursieve directory-kopie.
+fn copy_dir_all(src: &Path, dest: &Path) -> anyhow::Result<()> {
+    std::fs::create_dir_all(dest)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let from = entry.path();
+        let to = dest.join(entry.file_name());
+        if from.is_dir() {
+            copy_dir_all(&from, &to)?;
+        } else {
+            std::fs::copy(&from, &to)?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -356,6 +397,45 @@ mod tests {
         assert!(video.exists(), "bronvideo moet blijven staan");
         assert_eq!(std::fs::read(&video).unwrap(), b"fake video");
 
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn rename_persisteert() {
+        let tmp = std::env::temp_dir().join(format!("v-splat-ren-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let store = ProjectStore::new(tmp.clone());
+        let p = store.create("oud", None, Preset::Snel).unwrap();
+        let r = store.rename(&p.id, "nieuw").unwrap();
+        assert_eq!(r.name, "nieuw");
+        assert_eq!(store.load(&p.id).unwrap().name, "nieuw");
+        store.delete(&p.id).unwrap();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn duplicate_kopieert_map_en_krijgt_nieuw_id() {
+        let tmp = std::env::temp_dir().join(format!("v-splat-dup-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let store = ProjectStore::new(tmp.join("projects"));
+        let video = tmp.join("video.mp4");
+        std::fs::write(&video, b"v").unwrap();
+        let p = store
+            .create("orig", Some(video.display().to_string()), Preset::Gebalanceerd)
+            .unwrap();
+        std::fs::write(Path::new(&p.dir).join("exports/final.ply"), b"ply").unwrap();
+
+        let d = store.duplicate(&p.id).unwrap();
+        assert_ne!(d.id, p.id);
+        assert_eq!(d.name, "orig (copy)");
+        assert_eq!(d.source_video, p.source_video);
+        assert!(Path::new(&d.dir).join("exports/final.ply").exists());
+        assert!(Path::new(&d.dir).join("project.json").exists());
+        // origineel blijft onaangeroerd
+        assert!(Path::new(&p.dir).exists());
+
+        store.delete(&p.id).unwrap();
+        store.delete(&d.id).unwrap();
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

@@ -32,6 +32,8 @@ pub fn run() {
             commands::list_projects,
             commands::create_project,
             commands::delete_project,
+            commands::rename_project,
+            commands::duplicate_project,
             commands::open_project,
             commands::save_view,
             commands::estimate_horizon,
