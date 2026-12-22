@@ -72,27 +72,34 @@ export function InspectorPanel({
 }: Props) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  const slider = (axis: keyof Orientation) => (
-    <div class="slider-block" key={axis}>
-      <div class="slider-head">
-        <span>Rotation {axis.toUpperCase()}</span>
-        <span class="slider-value">{orientation[axis]}°</span>
+  const slider = (axis: keyof Orientation) => {
+    const v = orientation[axis];
+    const pct = ((v + 180) / 360) * 100;
+    return (
+      <div class="slider-block" key={axis}>
+        <div class="slider-head">
+          <span>Rotation {axis.toUpperCase()}</span>
+          <span class="slider-value">{v}°</span>
+        </div>
+        <input
+          type="range"
+          min={-180}
+          max={180}
+          step={0.1}
+          value={v}
+          style={{
+            background: `linear-gradient(to right, var(--accent) ${pct}%, var(--border) ${pct}%)`,
+          }}
+          onInput={(e) =>
+            onOrientationChange({
+              ...orientation,
+              [axis]: Number((e.target as HTMLInputElement).value),
+            })
+          }
+        />
       </div>
-      <input
-        type="range"
-        min={-180}
-        max={180}
-        step={0.1}
-        value={orientation[axis]}
-        onInput={(e) =>
-          onOrientationChange({
-            ...orientation,
-            [axis]: Number((e.target as HTMLInputElement).value),
-          })
-        }
-      />
-    </div>
-  );
+    );
+  };
 
   return (
     <div class="inspector-panel">
