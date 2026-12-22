@@ -1,6 +1,8 @@
 // Pipeline fases, presets, live logs
 
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { JSX } from "preact";
+import { CircleCheck, CircleX, Hourglass, Play, RotateCw } from "lucide-preact";
 import type { PhaseStatus, PhaseTimingMap, Preset } from "../types";
 import { PRESET_LABELS } from "../types";
 import { formatDuration } from "../format";
@@ -23,11 +25,11 @@ const PHASES = [
   { key: "brush", label: "3. Splat training (Brush)" },
 ];
 
-const STATE_BADGE: Record<string, string> = {
-  todo: "⏳ To do",
-  running: "▶ Running",
-  done: "✅ Done",
-  failed: "❌ Failed",
+const STATE_BADGE: Record<string, { icon: JSX.Element; label: string }> = {
+  todo: { icon: <Hourglass size={12} />, label: "To do" },
+  running: { icon: <Play size={12} />, label: "Running" },
+  done: { icon: <CircleCheck size={12} />, label: "Done" },
+  failed: { icon: <CircleX size={12} />, label: "Failed" },
 };
 
 /** Som van de durations van alle fases met een afgeronde timing. */
@@ -106,7 +108,7 @@ export function PipelinePanel({
             <div class="phase-row" key={phase.key}>
               <span class="phase-label">{phase.label}</span>
               <span class={`badge ${state}`}>
-                {STATE_BADGE[state]}
+                {STATE_BADGE[state].icon} {STATE_BADGE[state].label}
                 {state === "done" && dur}
               </span>
               <button
@@ -140,7 +142,7 @@ export function PipelinePanel({
             }}
             title="Re-run frames → colmap → brush (output will be cleared)"
           >
-            🔄 Run all
+            <RotateCw size={13} /> Run all
           </button>
         </div>
         <button class="btn danger" onClick={onCancel}>

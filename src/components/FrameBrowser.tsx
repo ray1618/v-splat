@@ -2,6 +2,7 @@
 // Pijltjestoetsen ←/→ bladeren (geregistreerd in App), muisklik op thumbnail selecteert.
 
 import { useEffect, useRef } from "preact/hooks";
+import { X } from "lucide-preact";
 import { api } from "../services/tauri";
 
 interface Props {
@@ -50,7 +51,7 @@ export function FrameBrowser({ frames, index, onIndexChange, onClose }: Props) {
         onClick={onClose}
         title="Back to 3D view (Esc)"
       >
-        ✕
+        <X size={16} />
       </button>
 
       <div class="frame-counter">

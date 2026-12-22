@@ -1,6 +1,9 @@
 // Studio-layout: sidebar | 3D viewport | inspector
 
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { ComponentType } from "preact";
+import type { LucideProps } from "lucide-preact";
+import { Expand, Orbit, Plane, TriangleAlert, X } from "lucide-preact";
 import {
   open as openDialog,
   save as saveDialog,
@@ -45,6 +48,11 @@ import { PRESET_LABELS } from "./types";
 import { resetCameraTitle } from "./viewportButtons";
 
 const DEFAULT_BG = "#1a1a1f";
+
+const MODE_ICONS: Record<CameraModeName, ComponentType<LucideProps>> = {
+  orbit: Orbit,
+  fly: Plane,
+};
 
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -684,7 +692,7 @@ export function App() {
       <main class="main-area">
         {runError && (
           <div class="run-error" onClick={() => setRunError(null)}>
-            ⚠ {runError} — click to dismiss
+            <TriangleAlert size={13} /> {runError} — click to dismiss
           </div>
         )}
         <div class="viewport-wrap" ref={viewportWrapRef}>
@@ -712,7 +720,7 @@ export function App() {
           )}
           {!browser && viewerError && (
             <div class="viewer-error" onClick={() => setViewerError(null)}>
-              ⚠ {viewerError} — click to dismiss
+              <TriangleAlert size={13} /> {viewerError} — click to dismiss
             </div>
           )}
           {!browser && (
@@ -731,7 +739,7 @@ export function App() {
                   isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (F)"
                 }
               >
-                {isFullscreen ? "✕" : "⛶"}
+                {isFullscreen ? <X size={16} /> : <Expand size={16} />}
               </button>
             </div>
           )}
@@ -762,20 +770,25 @@ export function App() {
           )}
           {!browser && (
             <div class="camera-mode-toggle">
-              {CAMERA_MODES.map((m) => (
-                <button
-                  key={m.id}
-                  class={cameraMode === m.id ? "btn small active" : "btn small"}
-                  onClick={() => setCameraMode(m.id)}
-                  title={
-                    m.id === "fly"
-                      ? "WASD/arrows to move, Q/E up/down, mouse-drag to look"
-                      : "Drag to orbit, scroll to zoom"
-                  }
-                >
-                  {m.label}
-                </button>
-              ))}
+              {CAMERA_MODES.map((m) => {
+                const Icon = MODE_ICONS[m.id];
+                return (
+                  <button
+                    key={m.id}
+                    class={
+                      cameraMode === m.id ? "btn small active" : "btn small"
+                    }
+                    onClick={() => setCameraMode(m.id)}
+                    title={
+                      m.id === "fly"
+                        ? "WASD/arrows to move, Q/E up/down, mouse-drag to look"
+                        : "Drag to orbit, scroll to zoom"
+                    }
+                  >
+                    <Icon size={13} /> {m.label}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

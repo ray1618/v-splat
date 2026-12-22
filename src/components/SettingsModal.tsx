@@ -1,6 +1,7 @@
 // Tool-status (preflight), pad-overrides, projectmap
 
 import type { Settings, ToolInfo } from "../types";
+import { CircleCheck, CircleX } from "lucide-preact";
 import { THEMES, THEME_NAMES, type ThemeName } from "../themes";
 
 interface Props {
@@ -65,7 +66,17 @@ export function SettingsModal({
               {tools.map((t) => (
                 <tr key={t.name} class={t.found ? "ok" : "missing"}>
                   <td>{t.name}</td>
-                  <td>{t.found ? "✅ Found" : "❌ Not found"}</td>
+                  <td>
+                    {t.found ? (
+                      <>
+                        <CircleCheck size={13} /> Found
+                      </>
+                    ) : (
+                      <>
+                        <CircleX size={13} /> Not found
+                      </>
+                    )}
+                  </td>
                   <td>{t.version ?? "—"}</td>
                   <td class="path-cell">{t.path ?? "—"}</td>
                 </tr>

@@ -2,6 +2,7 @@
 
 import { useState } from "preact/hooks";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { Film, FolderOpen, Settings, TriangleAlert, X } from "lucide-preact";
 import type { Project, Preset } from "../types";
 import { PRESET_LABELS } from "../types";
 import { formatBytes } from "../format";
@@ -115,19 +116,24 @@ export function Sidebar({
           {!newName.trim() && (
             <span class="form-hint">Enter a project name first</span>
           )}
-          {createError && <div class="form-error">⚠ {createError}</div>}
+          {createError && (
+            <div class="form-error">
+              <TriangleAlert size={13} /> {createError}
+            </div>
+          )}
           <button type="button" class="btn" onClick={handlePickVideo}>
-            📁 {newVideo ? "Change video…" : "Choose video…"}
+            <FolderOpen size={14} />{" "}
+            {newVideo ? "Change video…" : "Choose video…"}
           </button>
           {newVideo && (
             <div class="video-path" title={newVideo}>
-              🎬 {newVideo.split("/").pop()}
+              <Film size={13} /> {newVideo.split("/").pop()}
               <button
                 type="button"
                 class="btn small danger"
                 onClick={() => setNewVideo(null)}
               >
-                ✕
+                <X size={12} />
               </button>
             </div>
           )}
@@ -175,7 +181,7 @@ export function Sidebar({
                   class="project-thumb placeholder"
                   title="No thumbnail yet"
                 >
-                  🎬
+                  <Film size={18} />
                 </span>
               )}
               <div class="project-text">
@@ -194,7 +200,7 @@ export function Sidebar({
                   onDeleteRequest(p);
                 }}
               >
-                ✕
+                <X size={12} />
               </button>
             </li>
           );
@@ -208,7 +214,7 @@ export function Sidebar({
           onClick={onOpenSettings}
           title="Settings (⌘,)"
         >
-          ⚙
+          <Settings size={20} />
         </button>
         <button class="btn icon-btn" onClick={onOpenHelp} title="Help (⌘?)">
           ?

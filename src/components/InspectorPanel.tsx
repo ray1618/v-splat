@@ -1,6 +1,7 @@
 // Camera, oriëntatie-fix, stats, export
 
 import type { Orientation, ViewerStats } from "./types-local";
+import { Camera, Compass, Images } from "lucide-preact";
 import { formatBytes } from "../format";
 
 interface Props {
@@ -112,7 +113,7 @@ export function InspectorPanel({
                 : "No frames yet — run phase 1 (frames) first"
             }
           >
-            🖼 Frames ({project.frame_count})
+            <Images size={13} /> Frames ({project.frame_count})
           </button>
         </section>
       )}
@@ -132,7 +133,7 @@ export function InspectorPanel({
               : "Available once phase 2 (COLMAP) is done"
           }
         >
-          🧭 Auto horizon
+          <Compass size={13} /> Auto horizon
         </button>
         {horizonInfo && <span class="form-hint">{horizonInfo}</span>}
       </section>
@@ -154,7 +155,7 @@ export function InspectorPanel({
           onClick={onSaveCamera}
           title="Save the current camera position as this project's start position"
         >
-          📷 Save start position
+          <Camera size={13} /> Save start position
         </button>
         <label class="checkbox-row">
           <input

@@ -10,6 +10,10 @@ export default defineConfig({
   define: {
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
   },
+  // lucide-preact altijd pre-bundelen (anders lege iconen als de dep later is toegevoegd)
+  optimizeDeps: {
+    include: ["lucide-preact"],
+  },
   clearScreen: false,
   server: {
     host,

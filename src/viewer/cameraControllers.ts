@@ -3,8 +3,8 @@
 export type CameraModeName = "orbit" | "fly";
 
 export const CAMERA_MODES: { id: CameraModeName; label: string }[] = [
-  { id: "orbit", label: "🌀 Orbit" },
-  { id: "fly", label: "✈️ Free-fly (WASD)" },
+  { id: "orbit", label: "Orbit" },
+  { id: "fly", label: "Free-fly (WASD)" },
 ];
 
 const FLY_KEYS = new Set([
