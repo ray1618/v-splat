@@ -834,6 +834,7 @@ export function App() {
         project={
           selected
             ? {
+                id: selected.id,
                 name: selected.name,
                 dir: selected.dir,
                 source_video: selected.source_video,

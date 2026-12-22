@@ -15,3 +15,6 @@ src-tauri/target/
 
 # Logs
 agent_log/
+
+# Designs (lokaal, niet in git)
+designs/
