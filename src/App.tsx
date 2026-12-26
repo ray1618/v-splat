@@ -734,7 +734,21 @@ export function App() {
               onClose={() => setBrowser(null)}
             />
           )}
-          {!browser && stats && (
+          {!browser && !selected && (
+            <div class="viewport-empty">
+              <img
+                src="/v-splat-logo-txt.webp"
+                class="viewport-empty-logo"
+                alt="V-Splat"
+              />
+              <div class="viewport-empty-title">No project selected</div>
+              <div class="viewport-empty-hint">
+                Create a new project (+) or pick one from the list to load its
+                splat here.
+              </div>
+            </div>
+          )}
+          {!browser && stats && selected && (
             <div class="stats-overlay">
               {stats.splatCount.toLocaleString("en-US")} splats · {stats.fps}{" "}
               FPS
@@ -793,7 +807,7 @@ export function App() {
                 )}
             </div>
           )}
-          {!browser && (
+          {!browser && selected && (
             <div class="camera-mode-toggle">
               {CAMERA_MODES.map((m) => {
                 const Icon = MODE_ICONS[m.id];
