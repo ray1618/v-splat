@@ -59,6 +59,12 @@ try {
 } catch {
   console.log(`✅ versie ${ver} gezet in 3 bestanden (tag v${ver} bestond al)`);
 }
+// Changelog regenereren vanuit git tags
+try {
+  execSync("node scripts/changelog.mjs", { cwd: root, stdio: "inherit" });
+} catch {
+  console.log("⚠ changelog niet gegenereerd");
+}
 console.log(
   'Tip: commit daarna: git commit -m "🔖 chore: release v' + ver + '"',
 );

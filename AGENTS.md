@@ -34,6 +34,8 @@ that turns a video into a 3D Gaussian Splat.
 - Log work in `agent_log/<date-time>-<action>.md` and in the Obsidian devlog if available.
 - Every feature added, bump the version minor
 - For security patches or dependancy updates bump version patch
+- Releases: `npm run version -- x.y.z` also regenerates `CHANGELOG.md` (from git tags + gitmoji
+  commits). Keep the README short — details live in CHANGELOG.md.
 
 ## Known issues / follow-ups
 

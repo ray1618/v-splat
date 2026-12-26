@@ -7,14 +7,13 @@ Local macOS (Apple Silicon) desktop app to **convert videos into 3D Gaussian Spl
 ## Features
 
 - **Video → sharp frames** — `ffmpeg` extraction + Laplacian sharpness selection per time bucket (anti-motion-blur)
-- **Camera poses** — COLMAP `feature_extractor` → matcher → `global_mapper`/`mapper`, plus automatic horizon alignment (`model_orientation_aligner`)
-- **Splat training** — Brush (Metal-native, headless) with **live checkpoints** that appear in the viewer without a camera reset
-- **PlayCanvas 3D viewer** — Orbit + Free-fly (WASD + mouse) camera, orientation correction (X/Y/Z), background color, live stats overlay (splat count · FPS), fullscreen (F / ⛶)
-- **Presets** — Fast (~70 frames, 5k steps) · Balanced (~140 frames, 15k steps) · Detailed (~240 frames, 30k steps)
-- **Project management** — project folder in `~/Movies/V-Splat/<id>/`, phases individually (re)startable, cancel at any time, disk usage per project
-- **Frame browser** — browse extracted frames in the preview (arrow keys + thumbnail timeline)
-- **Export** — save `.ply` + "Show in Finder"
-- **Themes** — Dark/Light (Settings), **Help** in English via ⌘?
+- **Camera poses** — COLMAP with automatic horizon alignment (`model_orientation_aligner`)
+- **Splat training** — Brush (Metal-native) with live checkpoints in the viewer
+- **PlayCanvas 3D viewer** — Orbit/Free-fly camera, orientation sliders, fullscreen (F), frame browser (🖼 + arrow keys)
+- **Project management** — ⋮ menu per project (Rename / Duplicate / Delete), collapsible Inspector sections, themes (Dark/Light), disk usage per project
+- **Export** — `.ply` export + Show in Finder; **Help** via ⌘?
+
+See [CHANGELOG.md](CHANGELOG.md) for all changes per release (auto-generated from git tags — `npm run changelog`).
 
 ## Requirements
 
@@ -37,23 +36,23 @@ At startup the ⚙ preflight checks which tools are found (version + path). Sett
 
 External tools (installed manually, see Requirements):
 
-| Tool | Install | Used for |
-|------|---------|----------|
-| ffmpeg / ffprobe | `brew install ffmpeg` | Phase 1: frame extraction |
-| colmap 4.x | `brew install colmap` | Phase 2: camera poses (CPU-only build) + horizon alignment |
-| brush | prebuilt binary → `~/.local/bin/brush` | Phase 3: splat training (Metal) |
+| Tool             | Install                                | Used for                                                   |
+| ---------------- | -------------------------------------- | ---------------------------------------------------------- |
+| ffmpeg / ffprobe | `brew install ffmpeg`                  | Phase 1: frame extraction                                  |
+| colmap 4.x       | `brew install colmap`                  | Phase 2: camera poses (CPU-only build) + horizon alignment |
+| brush            | prebuilt binary → `~/.local/bin/brush` | Phase 3: splat training (Metal)                            |
 
 npm (installed via `npm install`, from `package.json`):
 
-| Package | Version | Used for |
-|---------|---------|----------|
-| `@tauri-apps/api` | =2.12.5 | frontend ↔ Rust bridge (pinned to match the Rust `tauri` crate) |
-| `@tauri-apps/plugin-dialog` | =2.4.2 | native file dialogs (pinned, 2.9+ needs rustc 1.94) |
-| `@tauri-apps/plugin-opener` | ^2.7.3 | reveal files in Finder |
-| `preact` | ^10.24.0 | UI framework |
-| `playcanvas` | ^2.3.0 | 3D viewer (gsplat) |
-| `vite` / `typescript` / `vitest` | devDeps | dev server, typecheck, frontend tests |
-| `@tauri-apps/cli` | devDep | `tauri dev/build` |
+| Package                          | Version  | Used for                                                        |
+| -------------------------------- | -------- | --------------------------------------------------------------- |
+| `@tauri-apps/api`                | =2.12.5  | frontend ↔ Rust bridge (pinned to match the Rust `tauri` crate) |
+| `@tauri-apps/plugin-dialog`      | =2.4.2   | native file dialogs (pinned, 2.9+ needs rustc 1.94)             |
+| `@tauri-apps/plugin-opener`      | ^2.7.3   | reveal files in Finder                                          |
+| `preact`                         | ^10.24.0 | UI framework                                                    |
+| `playcanvas`                     | ^2.3.0   | 3D viewer (gsplat)                                              |
+| `vite` / `typescript` / `vitest` | devDeps  | dev server, typecheck, frontend tests                           |
+| `@tauri-apps/cli`                | devDep   | `tauri dev/build`                                               |
 
 Rust crates (fetched by cargo, from `src-tauri/Cargo.toml`): `tauri` 2 (shell + `protocol-asset`), `tauri-plugin-dialog` =2.4.0, `tauri-plugin-opener` 2, `serde`/`serde_json` (project.json), `tokio`, `anyhow`/`thiserror`, `image` + `walkdir` (sharpness scoring), `uuid`, `chrono`.
 
@@ -97,7 +96,7 @@ final.ply ◄── Brush training (live checkpoints) ◄── COLMAP sparse/0
    └────────────── colmap/images symlink ─────────────────────┘
 ```
 
-Per project (in `~/Movies/V-Splat/<id>/`): `project.json`, `frames/`, `colmap/` (database.db, sparse/0, images→frames symlink), `exports/` (export_*.ply + final.ply).
+Per project (in `~/Movies/V-Splat/<id>/`): `project.json`, `frames/`, `colmap/` (database.db, sparse/0, images→frames symlink), `exports/` (export\_\*.ply + final.ply).
 
 ## Tests
 
